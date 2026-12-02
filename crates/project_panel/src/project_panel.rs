@@ -966,7 +966,7 @@ impl ProjectPanel {
                                     true,
                                     window, cx,
                                 )
-                                .detach_and_prompt_err(t!("project_panel.prompt.failed_to_open_file").as_ref(), window, cx, move |e, _, _| {
+                                .detach_and_prompt_err(zed_i18n::t_static("project_panel.prompt.failed_to_open_file"), window, cx, move |e, _, _| {
                                     match e.error_code() {
                                         ErrorCode::Disconnected => if is_via_ssh {
                                             Some(t!("project_panel.prompt.disconnected_from_ssh").to_string())
@@ -2959,7 +2959,7 @@ impl ProjectPanel {
                     prompt.detail.as_deref(),
                     &[
                         prompt.confirmation_label.as_str(),
-                        t!("project_panel.prompt.cancel").as_ref(),
+                        zed_i18n::t_static("project_panel.prompt.cancel"),
                     ],
                     cx,
                 ))

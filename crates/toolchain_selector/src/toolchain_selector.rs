@@ -27,6 +27,7 @@ use ui::{
 };
 use util::{ResultExt, maybe, paths::PathStyle, rel_path::RelPath};
 use workspace::{ModalView, Workspace};
+use zed_i18n::t;
 
 actions!(
     toolchain,
@@ -204,7 +205,7 @@ impl AddToolchainState {
                             .p_1()
                             .justify_between()
                             .gap_2()
-                            .child(Label::new("Select Toolchain Path").color(Color::Muted).map(
+                            .child(Label::new(t!("toolchain_selector.select_toolchain_path")).color(Color::Muted).map(
                                 |this| {
                                     if is_loading {
                                         this.with_animation(
@@ -417,7 +418,7 @@ impl Render for AddToolchainState {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let weak = self.weak.upgrade();
-        let label = SharedString::new_static("Add");
+        let label = SharedString::from(t!("toolchain_selector.add").to_string());
 
         v_flex()
             .size_full()
@@ -467,7 +468,7 @@ impl Render for AddToolchainState {
                             .child(
                                 v_flex()
                                     .child(
-                                        Label::new("Scope")
+                                        Label::new(t!("toolchain_selector.scope"))
                                             .size(LabelSize::Small)
                                             .color(Color::Muted)
                                             .mt_1()
@@ -817,7 +818,7 @@ impl ToolchainSelectorDelegate {
                     .await?;
                 let pretty_path = {
                     if relative_path.is_empty() {
-                        Cow::Borrowed("worktree root")
+                        t!("toolchain_selector.worktree_root")
                     } else {
                         Cow::Owned(format!("`{}`", relative_path.display(path_style)))
                     }
@@ -861,7 +862,7 @@ impl ToolchainSelectorDelegate {
                 Some(())
             }
         });
-        let placeholder_text = Arc::from("Select a toolchain…");
+        let placeholder_text = Arc::from(t!("toolchain_selector.select_toolchain"));
         Self {
             toolchain_selector,
             candidates: Default::default(),
@@ -875,7 +876,7 @@ impl ToolchainSelectorDelegate {
             _fetch_candidates_task,
             project,
             focus_handle: cx.focus_handle(),
-            add_toolchain_text: Arc::from("Add Toolchain"),
+            add_toolchain_text: Arc::from(t!("toolchain_selector.add_toolchain")),
         }
     }
     fn relativize_path(
@@ -1144,7 +1145,7 @@ impl PickerDelegate for ToolchainSelectorDelegate {
                                 }),
                         )
                         .child(
-                            Button::new("select", "Select")
+                            Button::new("select", t!("toolchain_selector.select"))
                                 .key_binding(KeyBinding::for_action_in(
                                     &menu::Confirm,
                                     &self.focus_handle,

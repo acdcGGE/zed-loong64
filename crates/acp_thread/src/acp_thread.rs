@@ -4440,7 +4440,7 @@ impl AcpThread {
                 };
                 for markdown in block.markdowns() {
                     markdown.update(cx, |markdown, cx| {
-                        markdown.invalidate_mermaid_cache(cx);
+                        markdown.invalidate_embedded_diagrams_caches(cx);
                     });
                 }
             }

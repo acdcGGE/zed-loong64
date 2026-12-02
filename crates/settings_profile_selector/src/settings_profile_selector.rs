@@ -7,6 +7,7 @@ use picker::{Picker, PickerDelegate, TogglePreview};
 use settings::{ActiveSettingsProfileName, SettingsStore};
 use ui::{Button, Color, HighlightedLabel, KeyBinding, ListItem, ListItemSpacing, prelude::*};
 use workspace::{DismissDecision, ModalView, Workspace};
+use zed_i18n::t;
 
 pub fn init(cx: &mut App) {
     cx.on_action(|_: &zed_actions::settings_profile_selector::Toggle, cx| {
@@ -240,7 +241,7 @@ impl PickerDelegate for SettingsProfileSelectorDelegate {
     }
 
     fn placeholder_text(&self, _: &mut Window, _: &mut App) -> std::sync::Arc<str> {
-        "Select a settings profile...".into()
+        t!("settings_profile_selector.placeholder").into()
     }
 
     fn match_count(&self) -> usize {
@@ -345,7 +346,7 @@ impl PickerDelegate for SettingsProfileSelectorDelegate {
                 .border_t_1()
                 .border_color(cx.theme().colors().border_variant)
                 .child(
-                    Button::new("settings-profile-preview", "Preview")
+                    Button::new("settings-profile-preview", t!("picker.footer.preview"))
                         .when(self.preview.enabled, |button| button.color(Color::Accent))
                         .key_binding(
                             KeyBinding::for_action(&TogglePreview, cx).size(rems_from_px(12_f32)),
@@ -573,7 +574,7 @@ mod tests {
         let (workspace, cx) = init_test(
             json!({
                 "profiles": {
-                    "Preview": {
+                    t!("picker.footer.preview"): {
                         "settings": {}
                     }
                 }
@@ -616,7 +617,7 @@ mod tests {
         let picker = active_settings_profile_picker(&workspace, cx);
         cx.dispatch_action(picker::TogglePreview);
         picker.update_in(cx, |picker, window, cx| {
-            picker.set_query("Disabled", window, cx);
+            picker.set_query(t!("settings_profile_selector.disabled"), window, cx);
         });
         cx.run_until_parked();
         assert_active(cx, None);
@@ -634,7 +635,7 @@ mod tests {
         let (_, cx) = init_test(
             json!({
                 "profiles": {
-                    "Preview": {
+                    t!("picker.footer.preview"): {
                         "settings": {}
                     }
                 }
@@ -675,7 +676,7 @@ mod tests {
         let (workspace, cx) = init_test(
             json!({
                 "profiles": {
-                    "Preview": {
+                    t!("picker.footer.preview"): {
                         "settings": {}
                     },
                     "External": {
@@ -696,7 +697,7 @@ mod tests {
         for (dismissal, expected) in [
             (Dismissal::Toggle, None),
             (Dismissal::CancelAfterExternalChange, Some("External")),
-            (Dismissal::Confirm, Some("Preview")),
+            (Dismissal::Confirm, Some(t!("picker.footer.preview"))),
         ] {
             cx.update(|_, cx| ProfilePreview::apply_profile(SettingsProfile::Disabled, cx));
             cx.dispatch_action(settings_profile_selector::Toggle);

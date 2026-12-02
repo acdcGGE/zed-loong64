@@ -464,7 +464,7 @@ fn render_skill_row(
                                 &prompt_message,
                                 Some(&prompt_detail),
                                 &[
-                                    t!("settings_ui.skills_setup.delete").as_ref(),
+                                    zed_i18n::t_static("settings_ui.skills_setup.delete"),
                                     t!("settings_ui.external_agents_page.cancel")
                                         .as_ref(),
                                 ],

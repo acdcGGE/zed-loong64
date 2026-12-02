@@ -636,33 +636,33 @@ impl Render for ConfigOptionSelector {
                             acp::SessionConfigOptionCategory::Mode => {
                                 content = content
                                     .child(action_tooltip_container(
-                                        t!("agent_ui.mode_selector.change_mode").as_ref(),
+                                        zed_i18n::t_static("agent_ui.mode_selector.change_mode"),
                                         KeyBinding::for_action(&ToggleProfileSelector, cx),
                                     ))
                                     .child(action_tooltip_container(
-                                        t!("agent_ui.mode_selector.cycle_through_modes").as_ref(),
+                                        zed_i18n::t_static("agent_ui.mode_selector.cycle_through_modes"),
                                         KeyBinding::for_action(&CycleModeSelector, cx),
                                     ));
                             }
                             acp::SessionConfigOptionCategory::Model => {
                                 content = content
                                     .child(action_tooltip_container(
-                                        t!("agent_ui.model_selector.change_model").as_ref(),
+                                        zed_i18n::t_static("agent_ui.model_selector.change_model"),
                                         KeyBinding::for_action(&ToggleModelSelector, cx),
                                     ))
                                     .child(action_tooltip_container(
-                                        t!("agent_ui.model_selector.cycle_favorite_models").as_ref(),
+                                        zed_i18n::t_static("agent_ui.model_selector.cycle_favorite_models"),
                                         KeyBinding::for_action(&CycleFavoriteModels, cx),
                                     ));
                             }
                             acp::SessionConfigOptionCategory::ThoughtLevel => {
                                 content = content
                                     .child(action_tooltip_container(
-                                        t!("agent_ui.config_options.change_thinking_effort").as_ref(),
+                                        zed_i18n::t_static("agent_ui.config_options.change_thinking_effort"),
                                         KeyBinding::for_action(&ToggleThinkingEffortMenu, cx),
                                     ))
                                     .child(action_tooltip_container(
-                                        t!("agent_ui.config_options.cycle_thinking_effort").as_ref(),
+                                        zed_i18n::t_static("agent_ui.config_options.cycle_thinking_effort"),
                                         KeyBinding::for_action(&CycleThinkingEffort, cx),
                                     ));
                             }

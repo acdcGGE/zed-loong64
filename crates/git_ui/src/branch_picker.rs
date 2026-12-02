@@ -1076,7 +1076,7 @@ impl BranchListDelegate {
 
             Ok(())
         })
-        .detach_and_prompt_err(t!("git_ui.branch_picker.create_branch_failed").as_ref(), window, cx, |e, _, _| {
+        .detach_and_prompt_err(zed_i18n::t_static("git_ui.branch_picker.create_branch_failed"), window, cx, |e, _, _| {
             Some(e.to_string())
         });
         cx.emit(DismissEvent);
@@ -1096,7 +1096,7 @@ impl BranchListDelegate {
         let receiver = repo.update(cx, |repo, _| repo.create_remote(remote_name, remote_url));
 
         cx.background_spawn(async move { receiver.await? })
-            .detach_and_prompt_err(t!("git_ui.branch_picker.create_remote_failed").as_ref(), window, cx, |e, _, _cx| {
+            .detach_and_prompt_err(zed_i18n::t_static("git_ui.branch_picker.create_remote_failed"), window, cx, |e, _, _cx| {
                 Some(e.to_string())
             });
         cx.emit(DismissEvent);
@@ -1156,8 +1156,8 @@ impl BranchListDelegate {
                                 &prompt_message,
                                 None,
                                 &[
-                                    t!("git_ui.branch_picker.force_delete").as_ref(),
-                                    t!("git_ui.common.cancel").as_ref(),
+                                    zed_i18n::t_static("git_ui.branch_picker.force_delete"),
+                                    zed_i18n::t_static("git_ui.common.cancel"),
                                 ],
                                 cx,
                             )
@@ -1587,7 +1587,7 @@ impl PickerDelegate for BranchListDelegate {
                     anyhow::Ok(())
                 })
                 .detach_and_prompt_err(
-                    t!("git_ui.branch_picker.change_branch_failed").as_ref(),
+                    zed_i18n::t_static("git_ui.branch_picker.change_branch_failed"),
                     window,
                     cx,
                     |_, _, _| None,

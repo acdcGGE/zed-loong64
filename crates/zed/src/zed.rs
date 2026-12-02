@@ -674,7 +674,7 @@ fn initialize_file_watcher(fs: &dyn Fs, window: &mut Window, cx: &mut Context<Wo
         );
         let prompt = window.prompt(
             PromptLevel::Critical,
-            t!("zed.startup.inotify_title").as_ref(),
+            zed_i18n::t_static("zed.startup.inotify_title"),
             Some(&message),
             &[t!("zed.startup.troubleshoot_and_quit")],
             cx,
@@ -755,7 +755,7 @@ fn show_software_emulation_warning_if_needed(
         );
         let prompt = window.prompt(
             PromptLevel::Critical,
-            t!("zed.startup.gpu_title").as_ref(),
+            zed_i18n::t_static("zed.startup.gpu_title"),
             Some(&message),
             &[t!("zed.startup.gpu_skip"), t!("zed.startup.troubleshoot_and_quit")],
             cx,
@@ -1300,7 +1300,7 @@ fn register_actions(
                 Ok(())
             })
             .detach_and_prompt_err(
-                t!("zed.toast.register_zed_scheme_error").as_ref(),
+                zed_i18n::t_static("zed.toast.register_zed_scheme_error"),
                 window,
                 cx,
                 |_, _, _| None,
@@ -1788,7 +1788,7 @@ fn quit(_: &Quit, cx: &mut App) {
                 .update(cx, |_, window, cx| {
                     window.prompt(
                         PromptLevel::Info,
-                        t!("zed.quit.message").as_ref(),
+                        zed_i18n::t_static("zed.quit.message"),
                         None,
                         &[t!("zed.quit.quit"), t!("zed.common.cancel")],
                         cx,

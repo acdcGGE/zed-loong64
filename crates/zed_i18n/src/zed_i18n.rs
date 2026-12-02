@@ -142,3 +142,22 @@ mod tests {
         assert_eq!(crate::lookup("app_menus.file.save"), "Save");
     }
 }
+
+/// 返回 `'static` 的翻译文本，供必须使用 `&'static str` 的 API（元素 id、
+/// 静态标签等）使用。每个 key 只泄露一次，内存开销有界。
+/// Returns a `'static` translation for APIs that require `&'static str`.
+/// Each key is leaked at most once, so the overhead is bounded.
+pub fn t_static(key: &str) -> &'static str {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+
+    static CACHE: OnceLock<Mutex<HashMap<String, &'static str>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut map = cache.lock().unwrap();
+    if let Some(text) = map.get(key) {
+        return text;
+    }
+    let leaked: &'static str = Box::leak(rust_i18n::t!(key).to_string().into_boxed_str());
+    map.insert(key.to_string(), leaked);
+    leaked
+}

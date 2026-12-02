@@ -171,7 +171,7 @@ impl SkillCreatorPage {
             InputField::new(
                 window,
                 cx,
-                t!("settings_ui.skill_creator.description_placeholder").as_ref(),
+                zed_i18n::t_static("settings_ui.skill_creator.description_placeholder"),
             )
             .label(t!("settings_ui.skill_creator.description_label"))
             .tab_index(DESCRIPTION_FIELD_TAB_INDEX)
@@ -185,7 +185,7 @@ impl SkillCreatorPage {
                 buffer
             });
             let mut editor = Editor::for_buffer(buffer, None, window, cx);
-            editor.set_placeholder_text(t!("settings_ui.skill_creator.body_placeholder").as_ref(), window, cx);
+            editor.set_placeholder_text(zed_i18n::t_static("settings_ui.skill_creator.body_placeholder"), window, cx);
             editor.set_soft_wrap_mode(SoftWrap::EditorWidth, cx);
             editor.set_show_gutter(false, cx);
             editor.set_show_wrap_guides(false, cx);

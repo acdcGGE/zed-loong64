@@ -501,7 +501,7 @@ pub async fn handle_import_vscode_settings(
                     gpui::PromptLevel::Info,
                     &format!("Could not find or load a {source} settings file"),
                     None,
-                    &[t!("auto_update.ok").as_ref()],
+                    &[zed_i18n::t_static("auto_update.ok")],
                 );
                 return;
             }
@@ -518,8 +518,8 @@ pub async fn handle_import_vscode_settings(
             ),
             None,
             &[
-                t!("onboarding.onboarding.import").as_ref(),
-                t!("onboarding.onboarding.cancel").as_ref(),
+                zed_i18n::t_static("onboarding.onboarding.import"),
+                zed_i18n::t_static("onboarding.onboarding.cancel"),
             ],
         );
         let result = cx.spawn(async move |_| prompt.await.ok()).await;

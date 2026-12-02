@@ -182,7 +182,7 @@ impl Patch {
             }
 
             if in_header {
-                patch.header.push_str(format!("{line}\n").as_ref());
+                patch.header.push_str(formazed_i18n::t_static("{line}\n"));
                 continue;
             }
 

@@ -31,6 +31,7 @@ use std::{
 };
 use util::command::new_command;
 use workspace::Workspace;
+use zed_i18n::t;
 pub use zed_actions::auto_update::Check;
 
 const SHOULD_SHOW_UPDATE_NOTIFICATION_KEY: &str = "auto-updater-should-show-updated-notification";
@@ -313,7 +314,7 @@ pub fn check(_: &Check, window: &mut Window, cx: &mut App) {
     {
         drop(window.prompt(
             gpui::PromptLevel::Info,
-            "Zed was installed via a package manager.",
+            zed_i18n::t_static("auto_update.installed_via_package_manager"),
             Some(&message),
             &["OK"],
             cx,
@@ -333,8 +334,8 @@ pub fn check(_: &Check, window: &mut Window, cx: &mut App) {
     } else {
         drop(window.prompt(
             gpui::PromptLevel::Info,
-            "Could not check for updates",
-            Some("Auto-updates disabled for non-bundled app."),
+            zed_i18n::t_static("auto_update.could_not_check_for_updates"),
+            Some(zed_i18n::t_static("auto_update.non_bundled_detail")),
             &["OK"],
             cx,
         ));

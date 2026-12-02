@@ -185,7 +185,7 @@ fn fail_to_open_window(e: anyhow::Error, _cx: &mut App) {
             proxy
                 .add_notification(
                     notification_id,
-                    Notification::new(t!("zed.startup.launch_failed").as_ref())
+                    Notification::new(zed_i18n::t_static("zed.startup.launch_failed"))
                         .body(Some(
                             format!(
                                 "{e:?}. See https://zed.dev/docs/linux for troubleshooting steps."

@@ -1,4 +1,3 @@
-use zed_i18n::t;
 use anyhow::anyhow;
 use commit_modal::CommitModal;
 use editor::{Editor, actions::DiffClipboardWithSelectionData};
@@ -40,6 +39,7 @@ use crate::{
 };
 
 pub mod branch_diff;
+use zed_i18n::t;
 pub mod branch_picker;
 mod commit_context_menu;
 mod commit_modal;
@@ -509,7 +509,7 @@ impl RenameBranchModal {
                 Err(_) => Err(anyhow!("Operation was canceled")),
             }
         })
-        .detach_and_prompt_err(t!("git_ui.git_ui.rename_branch_failed").as_ref(), window, cx, |_, _, _| None);
+        .detach_and_prompt_err(zed_i18n::t_static("git_ui.git_ui.rename_branch_failed"), window, cx, |_, _, _| None);
         cx.emit(DismissEvent);
     }
 }
@@ -759,7 +759,7 @@ impl RefPickerModal {
     ) -> Self {
         let editor = cx.new(|cx| {
             let mut editor = Editor::single_line(window, cx);
-            editor.set_placeholder_text(t!("git_ui.git_ui.enter_git_ref").as_ref(), window, cx);
+            editor.set_placeholder_text(zed_i18n::t_static("git_ui.git_ui.enter_git_ref"), window, cx);
             editor
         });
 
@@ -1026,13 +1026,13 @@ fn render_remote_button(
 }
 
 mod remote_button {
+    use zed_i18n::t;
     use crate::git_panel::RemoteOperationKind;
     use gpui::{Action, Anchor, AnyView, ClickEvent, FocusHandle};
     use ui::{
         ButtonLike, CommonAnimationExt, ContextMenu, ElevationIndex, PopoverMenu,
         PopoverMenuHandle, SplitButton, Tooltip, prelude::*,
     };
-    use zed_i18n::t;
 
     pub fn render_fetch_button(
         keybinding_target: Option<FocusHandle>,
@@ -1449,7 +1449,7 @@ impl GitCloneModal {
         let repo_input = cx.new(|cx| {
             let mut editor = Editor::single_line(window, cx);
             editor.set_placeholder_text(
-                t!("git_ui.git_ui.enter_repository_url").as_ref(),
+                zed_i18n::t_static("git_ui.git_ui.enter_repository_url"),
                 window,
                 cx,
             );

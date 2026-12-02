@@ -103,6 +103,7 @@ use crate::{
 };
 
 const STOPWATCH_THRESHOLD: Duration = Duration::from_secs(30);
+use zed_i18n::t;
 const TOKEN_THRESHOLD: u64 = 250;
 
 pub(crate) const DRAFT_PROMPT_PERSIST_DEBOUNCE: Duration = Duration::from_millis(250);
@@ -1356,7 +1357,7 @@ impl ConversationView {
         {
             return ServerState::LoadError {
                 error: LoadError::Other(
-                    "External agents are not yet supported in shared projects.".into(),
+                    t!("agent_ui.conversation_view.external_agents_not_supported").into(),
                 ),
             };
         }
@@ -1464,7 +1465,7 @@ impl ConversationView {
                         )
                     } else {
                         Task::ready(Err(anyhow!(LoadError::Other(
-                            "Loading or resuming sessions is not supported by this agent.".into()
+                            t!("agent_ui.conversation_view.loading_sessions_not_supported").into()
                         ))))
                     }
                 })
@@ -2175,13 +2176,13 @@ impl ConversationView {
             // redraws them.
             AcpThreadEvent::SubagentAssociationUpdated => {}
             AcpThreadEvent::ToolAuthorizationRequested(_) => {
-                self.notify_for_action("Waiting for tool confirmation", window, cx);
+                self.notify_for_action(t!("agent_ui.thread_view.waiting_for_tool_confirmation"), window, cx);
             }
             AcpThreadEvent::ToolAuthorizationReceived(_) => {
                 self.dismiss_notification_if_resumed(true, cx);
             }
             AcpThreadEvent::ElicitationRequested(_) => {
-                self.notify_for_action("Waiting for input", window, cx);
+                self.notify_for_action(t!("agent_ui.elicitation.waiting_for_input"), window, cx);
             }
             AcpThreadEvent::ElicitationResponded(_) => {
                 self.dismiss_notification_if_resumed(true, cx);
@@ -2314,9 +2315,9 @@ impl ConversationView {
                     let used_tools = thread.read(cx).used_tools_since_last_user_message();
                     self.notify_with_sound(
                         if used_tools {
-                            "Finished running tools"
+                            t!("agent_ui.thread_view.finished_running_tools")
                         } else {
-                            "New message"
+                            t!("agent_ui.thread_view.new_message")
                         },
                         window,
                         cx,
@@ -2353,7 +2354,7 @@ impl ConversationView {
                     });
                 }
                 if !is_subagent {
-                    self.notify_with_sound("Agent stopped due to an error", window, cx);
+                    self.notify_with_sound(t!("agent_ui.thread_view.agent_stopped_error"), window, cx);
                 }
             }
             AcpThreadEvent::ConnectionLost => {
@@ -3004,7 +3005,7 @@ impl ConversationView {
                     .map(|this| {
                         if show_fallback_description {
                             this.child(
-                                Label::new("Choose one of the following authentication options:")
+                                Label::new(t!("agent_ui.conversation_view.choose_auth_option"))
                                     .size(LabelSize::Small)
                                     .color(Color::Muted),
                             )
@@ -3394,9 +3395,9 @@ impl ConversationView {
         div()
             .debug_selector(|| "copy-saved-agent-input".into())
             .child(
-                Button::new("copy-saved-agent-input", "Copy Saved Input")
+                Button::new("copy-saved-agent-input", t!("agent_ui.conversation_view.copy_saved_input"))
                     .tooltip(Tooltip::text(
-                        "Copy the original content and receipt evidence as JSON",
+                        t!("agent_ui.conversation_view.copy_saved_input_tooltip"),
                     ))
                     .on_click(cx.listener(|this, _, window, cx| {
                         match ThreadRecovery::to_json(
@@ -3433,22 +3434,22 @@ impl ConversationView {
             } => {
                 return self.render_unsupported(path, current_version, minimum_version, window, cx);
             }
-            LoadError::FailedToInstall(msg) => ("Failed to Install", msg.to_string()),
+            LoadError::FailedToInstall(msg) => (t!("agent_ui.thread_view.failed_to_install"), msg.to_string()),
             LoadError::Exited { status, stderr } => {
                 let mut message = format!("Server exited with status {status}");
                 if let Some(stderr) = stderr {
                     message.push_str("\n");
                     message.push_str(stderr);
                 };
-                ("Failed to Launch", message)
+                (t!("agent_ui.thread_view.failed_to_launch"), message)
             }
-            LoadError::Other(msg) => ("Failed to Launch", msg.to_string()),
+            LoadError::Other(msg) => (t!("agent_ui.thread_view.failed_to_launch"), msg.to_string()),
         };
 
         let action_slot = h_flex()
             .gap_1()
             .child(
-                Button::new("retry-agent-launch", "Retry")
+                Button::new("retry-agent-launch", t!("agent_ui.thread_view.retry"))
                     .tooltip(Tooltip::text("Try to restart the agent"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.retry_connection(window, cx);
@@ -3918,7 +3919,7 @@ impl ConversationView {
     fn create_copy_button(&self, message: impl Into<String>) -> impl IntoElement {
         let message = message.into();
 
-        CopyButton::new("copy-error-message", message).tooltip_label("Copy Error Message")
+        CopyButton::new("copy-error-message", message).tooltip_label(t!("agent_ui.thread_view.copy_error_message"))
     }
 
     pub(crate) fn reauthenticate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -4166,8 +4167,8 @@ impl Render for ConversationView {
                                     div()
                                         .debug_selector(|| "discard-saved-agent-submissions".into())
                                         .child(
-                                            Button::new("discard-saved-agent-submissions", "Discard Saved Submissions")
-                                                .tooltip(Tooltip::text("Discard local copies only; does not cancel agent work"))
+                                            Button::new("discard-saved-agent-submissions", t!("agent_ui.conversation_view.discard_saved_submissions"))
+                                                .tooltip(Tooltip::text(t!("agent_ui.conversation_view.discard_saved_submissions_tooltip")))
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.saved_submissions.clear();
                                                     if let Some(recovery) = &mut this.recovery {
@@ -4386,13 +4387,13 @@ impl AgentCodeSpanResolver {
 fn plan_summary_label(stats: &acp_thread::PlanStats<'_>, entry_count: usize) -> String {
     if stats.pending == 0 {
         if stats.cancelled == 0 {
-            "All Done"
+            t!("agent_ui.thread_view.all_done")
         } else if stats.completed == 0 {
-            "Cancelled"
+            t!("agent_ui.thread_view.cancelled")
         } else {
-            "Finished"
+            t!("agent_ui.thread_view.finished")
         }
-        .to_owned()
+        .to_string()
     } else if stats.completed == 0 {
         format!("{entry_count} Tasks")
     } else {
@@ -5664,13 +5665,13 @@ pub(crate) mod tests {
                 .expect("reported action");
         });
         conversation_view.update_in(cx, |view, window, cx| {
-            view.notify_for_action("Waiting for input", window, cx);
+            view.notify_for_action(t!("agent_ui.elicitation.waiting_for_input"), window, cx);
         });
         assert_eq!(cx.delivered_system_notifications().len(), 1);
         assert!(
             cx.delivered_system_notifications()[0]
                 .body
-                .contains("Waiting for input")
+                .contains(t!("agent_ui.elicitation.waiting_for_input"))
         );
 
         thread.update(cx, |thread, cx| {
@@ -5688,7 +5689,7 @@ pub(crate) mod tests {
         assert!(
             !cx.delivered_system_notifications()[0]
                 .body
-                .contains("Waiting for input"),
+                .contains(t!("agent_ui.elicitation.waiting_for_input")),
             "completion should replace the unresolved action notification"
         );
     }
@@ -8958,7 +8959,7 @@ pub(crate) mod tests {
         );
         assert_eq!(saved["draft"][0]["text"], "keep this draft");
         assert_eq!(
-            saved["submissions"][0][1]["Disconnected"]["receipt"],
+            saved["submissions"][0][1][t!("title_bar.connection.disconnected")]["receipt"],
             serde_json::to_value(&receipt).expect("receipt evidence")
         );
         fail.store(false, Ordering::SeqCst);
@@ -9796,7 +9797,7 @@ pub(crate) mod tests {
                 tool_call_id,
                 PermissionOptions::Flat(vec![acp_v2::PermissionOption::new(
                     "1",
-                    "Allow",
+                    t!("agent_ui.thread_view.allow"),
                     acp_v2::PermissionOptionKind::AllowOnce,
                 )]),
             )]));
@@ -9835,7 +9836,7 @@ pub(crate) mod tests {
                 tool_call_id,
                 PermissionOptions::Flat(vec![acp_v2::PermissionOption::new(
                     "1",
-                    "Allow",
+                    t!("agent_ui.thread_view.allow"),
                     acp_v2::PermissionOptionKind::AllowOnce,
                 )]),
             )]));
@@ -9875,7 +9876,7 @@ pub(crate) mod tests {
         assert!(
             !cx.delivered_system_notifications()[0]
                 .body
-                .contains("Waiting for tool confirmation"),
+                .contains(t!("agent_ui.thread_view.waiting_for_tool_confirmation")),
             "the old permission notification should not suppress completion"
         );
     }
@@ -10560,10 +10561,10 @@ pub(crate) mod tests {
         });
 
         connection.set_next_prompt_updates(vec![acp_v1::SessionUpdate::AgentMessageChunk(
-            acp_v1::ContentChunk::new("Done".into()),
+            acp_v1::ContentChunk::new(t!("copilot_ui.sign_in.done").into()),
         )]);
         message_editor.update_in(cx, |editor, window, cx| {
-            editor.set_text("Next", window, cx);
+            editor.set_text(t!("sqlite_viewer.next_page"), window, cx);
         });
         active_thread(&conversation_view, cx)
             .update_in(cx, |view, window, cx| view.send(window, cx));
@@ -10925,7 +10926,7 @@ pub(crate) mod tests {
         });
 
         message_editor(&conversation_view, cx).update_in(cx, |editor, window, cx| {
-            editor.set_text("Continue", window, cx);
+            editor.set_text(t!("app_menus.run.continue"), window, cx);
         });
         active_thread(&conversation_view, cx).update_in(cx, |view, window, cx| {
             view.send(window, cx);
@@ -14083,7 +14084,7 @@ pub(crate) mod tests {
                     ),
                     PermissionOptions::Flat(vec![acp_v2::PermissionOption::new(
                         "allow-review",
-                        "Allow",
+                        t!("agent_ui.thread_view.allow"),
                         acp_v2::PermissionOptionKind::AllowOnce,
                     )]),
                     acp_thread::AuthorizationKind::PermissionGrant,
@@ -17654,7 +17655,7 @@ pub(crate) mod tests {
                     "Missing pattern option"
                 );
                 assert!(
-                    labels.contains(&"Only this time"),
+                    labels.contains(&t!("agent_ui.thread_view.only_this_time")),
                     "Missing 'Only this time' option"
                 );
             }
@@ -17946,7 +17947,7 @@ pub(crate) mod tests {
                     "Missing 'Always for terminal' option"
                 );
                 assert!(
-                    labels.contains(&"Only this time"),
+                    labels.contains(&t!("agent_ui.thread_view.only_this_time")),
                     "Missing 'Only this time' option"
                 );
                 // Should NOT contain a pattern option
@@ -18506,7 +18507,7 @@ pub(crate) mod tests {
         PermissionOptions::Flat(vec![
             acp_v2::PermissionOption::new(
                 acp_v2::PermissionOptionId::new("allow"),
-                "Yes",
+                t!("zed.move_to_applications.yes"),
                 acp_v2::PermissionOptionKind::AllowOnce,
             ),
             acp_v2::PermissionOption::new(
@@ -18536,7 +18537,7 @@ pub(crate) mod tests {
             ),
             acp_v2::PermissionOption::new(
                 acp_v2::PermissionOptionId::new("deny"),
-                "Deny",
+                t!("settings_ui.tool_permissions_setup.mode_deny"),
                 acp_v2::PermissionOptionKind::RejectOnce,
             ),
         ])
@@ -18935,7 +18936,7 @@ pub(crate) mod tests {
             tool_call_id,
             PermissionOptions::Flat(vec![acp_v2::PermissionOption::new(
                 acp_v2::PermissionOptionId::new(option_id),
-                "Allow",
+                t!("agent_ui.thread_view.allow"),
                 acp_v2::PermissionOptionKind::AllowOnce,
             )]),
             cx,
@@ -19406,7 +19407,7 @@ pub(crate) mod tests {
                 "permission-action",
                 PermissionOptions::Flat(vec![acp_v2::PermissionOption::new(
                     "selected",
-                    "Select",
+                    t!("agent_ui.threads_archive_view.select"),
                     option_kind.clone(),
                 )]),
                 cx,
@@ -19947,7 +19948,7 @@ pub(crate) mod tests {
                         acp_v1::ToolCall::new("queued-tool", "Queued permission").into(),
                         PermissionOptions::Flat(vec![acp_v2::PermissionOption::new(
                             "allow-child",
-                            "Allow",
+                            t!("agent_ui.thread_view.allow"),
                             acp_v2::PermissionOptionKind::AllowOnce,
                         )]),
                         acp_thread::AuthorizationKind::PermissionGrant,
@@ -20949,7 +20950,7 @@ pub(crate) mod tests {
                 tool_call_id_value.clone(),
                 PermissionOptions::Flat(vec![acp_v2::PermissionOption::new(
                     "allow",
-                    "Allow",
+                    t!("agent_ui.thread_view.allow"),
                     acp_v2::PermissionOptionKind::AllowOnce,
                 )]),
             )]));
@@ -21990,7 +21991,7 @@ pub(crate) mod tests {
         active_thread(&conversation_view, cx).read_with(cx, |view, cx| {
             for (session_id, expected) in [
                 ("child", Some("Investigator")),
-                (root_session_id.0.as_ref(), Some("Main Agent")),
+                (root_session_id.0.as_ref(), Some(t!("agent_ui.thread_view.main_agent"))),
                 ("unknown", None),
             ] {
                 assert_eq!(

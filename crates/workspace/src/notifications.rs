@@ -1,4 +1,3 @@
-use zed_i18n::t;
 use crate::{
     MultiWorkspace, SuppressNotification, Toast, Workspace, workspace_error::WorkspaceError,
 };
@@ -20,6 +19,7 @@ use std::sync::{Arc, LazyLock};
 use std::{any::TypeId, time::Duration};
 use ui::{CopyButton, Tooltip, prelude::*};
 use util::ResultExt;
+use zed_i18n::t;
 
 #[derive(Default)]
 pub struct Notifications {
@@ -491,8 +491,8 @@ pub fn markdown_style(window: &Window, cx: &App) -> MarkdownStyle {
 }
 
 pub mod simple_message_notification {
-    use zed_i18n::t;
     use std::sync::Arc;
+    use zed_i18n::t;
     use std::time::{Duration, Instant};
 
     use gpui::{

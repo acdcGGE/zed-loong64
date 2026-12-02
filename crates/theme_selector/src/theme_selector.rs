@@ -20,6 +20,7 @@ use workspace::{ModalView, Workspace, ui::HighlightedLabel, with_active_or_new_w
 use zed_actions::{ExtensionCategoryFilter, Extensions};
 
 use crate::icon_theme_selector::{IconThemeSelector, IconThemeSelectorDelegate};
+use zed_i18n::t;
 
 actions!(
     theme_selector,
@@ -531,7 +532,7 @@ impl PickerDelegate for ThemeSelectorDelegate {
     }
 
     fn placeholder_text(&self, _window: &mut Window, _cx: &mut App) -> Arc<str> {
-        "Select Theme...".into()
+        t!("theme_selector.placeholder").into()
     }
 
     fn match_count(&self) -> usize {
@@ -708,7 +709,7 @@ impl PickerDelegate for ThemeSelectorDelegate {
                 .border_t_1()
                 .border_color(cx.theme().colors().border_variant)
                 .child(
-                    Button::new("docs", "View Theme Docs")
+                    Button::new("docs", t!("theme_selector.view_theme_docs"))
                         .end_icon(
                             Icon::new(IconName::ArrowUpRight)
                                 .size(IconSize::Small)
@@ -719,7 +720,7 @@ impl PickerDelegate for ThemeSelectorDelegate {
                         })),
                 )
                 .child(h_flex().gap_2().children(compare_button).child(
-                    Button::new("more-themes", "Install Themes").on_click(cx.listener({
+                    Button::new("more-themes", t!("theme_selector.install_themes")).on_click(cx.listener({
                         move |_, _, window, cx| {
                             window.dispatch_action(
                                 Box::new(Extensions {

@@ -1,6 +1,6 @@
 use crate::{
-    BufferSearchBar, EXCLUDE_PLACEHOLDER, FocusSearch, HighlightKey, INCLUDE_PLACEHOLDER,
-    NextHistoryQuery, PreviousHistoryQuery, REPLACE_PLACEHOLDER, ReplaceAll, ReplaceNext,
+    BufferSearchBar, FocusSearch, HighlightKey,
+    NextHistoryQuery, PreviousHistoryQuery, ReplaceAll, ReplaceNext,
     SearchOption, SearchOptions, SearchSource, SelectNextMatch, SelectPreviousMatch,
     ToggleCaseSensitive, ToggleIncludeIgnored, ToggleRegex, ToggleReplace, ToggleWholeWord,
     buffer_search::Deploy,
@@ -10,6 +10,7 @@ use crate::{
     },
     text_finder::TextFinder,
 };
+
 use anyhow::Context as _;
 use collections::HashMap;
 use editor::{
@@ -77,6 +78,7 @@ actions!(
         OpenTextFinder
     ]
 );
+use zed_i18n::t;
 
 fn split_glob_patterns(text: &str) -> Vec<&str> {
     let mut patterns = Vec::new();
@@ -1029,7 +1031,7 @@ impl EventEmitter<ViewEvent> for ProjectSearchView {}
 
 fn render_landing_action_button<A: Action>(
     id: &'static str,
-    label: &'static str,
+    label: impl Into<SharedString>,
     icon: IconName,
     action: &'static A,
     focus_handle: FocusHandle,
@@ -1066,18 +1068,18 @@ impl Render for ProjectSearchView {
 
             let heading_text = match model.search_state {
                 SearchState::Running { .. } if model.search_state.no_results_so_far() => {
-                    "No Results"
+                    t!("search.project_search.heading_no_results")
                 }
                 SearchState::Running {
                     activity: SearchActivity::WaitingForScan,
                     ..
-                } => "Loading project…",
+                } => t!("search.project_search.heading_loading"),
                 SearchState::Running {
                     activity: SearchActivity::Searching,
                     ..
-                } => "Searching…",
-                SearchState::Completed(SearchCompletion::NoResults) => "No Results",
-                _ => "Search All Files",
+                } => t!("search.project_search.heading_searching"),
+                SearchState::Completed(SearchCompletion::NoResults) => t!("search.project_search.heading_no_results"),
+                _ => t!("search.project_search.heading_search_all_files"),
             };
 
             let heading_text = div()
@@ -1087,7 +1089,7 @@ impl Render for ProjectSearchView {
             let page_content: Option<AnyElement> = match model.search_state {
                 SearchState::Idle => Some(self.landing_text_minor(cx).into_any_element()),
                 _ if model.search_state.no_results_so_far() => Some(
-                    Label::new("No results found in this project for the provided query")
+                    Label::new(t!("search.project_search.no_results_found"))
                         .size(LabelSize::Small)
                         .into_any_element(),
                 ),
@@ -1132,7 +1134,7 @@ impl Item for ProjectSearchView {
             .is_empty()
             .not()
             .then(|| query_text.into())
-            .or_else(|| Some("Project Search".into()))
+            .or_else(|| Some(t!("search.project_search.tab_title").into()))
     }
 
     fn act_as_type<'a>(
@@ -1541,7 +1543,7 @@ impl ProjectSearchView {
             let mut editor = Editor::auto_height(1, 4, window, cx);
             // Align the query text with the single-line include/exclude inputs.
             editor.set_offset_content(false, cx);
-            editor.set_placeholder_text("Search all files…", window, cx);
+            editor.set_placeholder_text(zed_i18n::t_static("search.placeholder.search_all_files"), window, cx);
             editor.set_use_autoclose(false);
             editor.set_use_selection_highlight(false);
             editor.set_text(query_text, window, cx);
@@ -1603,7 +1605,7 @@ impl ProjectSearchView {
         let replacement_editor = cx.new(|cx| {
             let mut editor = Editor::auto_height(1, 4, window, cx);
             editor.set_offset_content(false, cx);
-            editor.set_placeholder_text(REPLACE_PLACEHOLDER, window, cx);
+            editor.set_placeholder_text(zed_i18n::t_static("search.placeholder.replace"), window, cx);
             if let Some(text) = replacement_text {
                 editor.set_text(text, window, cx);
             }
@@ -1638,7 +1640,7 @@ impl ProjectSearchView {
 
         let included_files_editor = cx.new(|cx| {
             let mut editor = Editor::single_line(window, cx);
-            editor.set_placeholder_text(INCLUDE_PLACEHOLDER, window, cx);
+            editor.set_placeholder_text(zed_i18n::t_static("search.placeholder.include"), window, cx);
 
             editor
         });
@@ -1653,7 +1655,7 @@ impl ProjectSearchView {
 
         let excluded_files_editor = cx.new(|cx| {
             let mut editor = Editor::single_line(window, cx);
-            editor.set_placeholder_text(EXCLUDE_PLACEHOLDER, window, cx);
+            editor.set_placeholder_text(zed_i18n::t_static("search.placeholder.exclude"), window, cx);
 
             editor
         });
@@ -1938,11 +1940,11 @@ impl ProjectSearchView {
             let should_prompt_to_save = !skip_save_on_close && !will_autosave && is_dirty;
 
             let should_search = if should_prompt_to_save {
-                let options = &["Save", "Don't Save", "Cancel"];
+                let options = &[t!("search.project_search.save_prompt.save"), t!("search.project_search.save_prompt.dont_save"), t!("search.project_search.save_prompt.cancel")];
                 let result_channel = this.update_in(cx, |_, window, cx| {
                     window.prompt(
                         gpui::PromptLevel::Warning,
-                        "Project search buffer contains unsaved edits. Do you want to save it?",
+                        zed_i18n::t_static("search.project_search.save_prompt_message"),
                         None,
                         options,
                         cx,
@@ -2519,9 +2521,9 @@ impl ProjectSearchView {
             .gap_1()
             .child(
                 Label::new(if EditorSettings::get_global(cx).search.search_on_type {
-                    "Start typing to search. For more options:"
+                    t!("search.project_search.landing_type_hint")
                 } else {
-                    "Hit enter to search. For more options:"
+                    t!("search.project_search.landing_hint")
                 })
                 .color(Color::Muted)
                 .mb_2(),
@@ -2537,7 +2539,7 @@ impl ProjectSearchView {
             ))
             .child(render_landing_action_button(
                 "find-replace",
-                "Find and replace",
+                t!("search.project_search.landing.find_and_replace"),
                 IconName::Replace,
                 &ToggleReplace,
                 focus_handle.clone(),
@@ -2546,7 +2548,7 @@ impl ProjectSearchView {
             ))
             .child(render_landing_action_button(
                 "regex",
-                "Match with regex",
+                t!("search.project_search.landing.match_with_regex"),
                 IconName::Regex,
                 &ToggleRegex,
                 focus_handle.clone(),
@@ -2555,7 +2557,7 @@ impl ProjectSearchView {
             ))
             .child(render_landing_action_button(
                 "match-case",
-                "Match case",
+                t!("search.project_search.landing.match_case"),
                 IconName::CaseSensitive,
                 &ToggleCaseSensitive,
                 focus_handle.clone(),
@@ -2564,7 +2566,7 @@ impl ProjectSearchView {
             ))
             .child(render_landing_action_button(
                 "match-whole-words",
-                "Match whole words",
+                t!("search.project_search.landing.match_whole_words"),
                 IconName::WholeWord,
                 &ToggleWholeWord,
                 focus_handle,
@@ -3135,7 +3137,7 @@ impl Render for ProjectSearchBar {
                     .active_match_index
                     .is_none()
                     .then_some(ActionButtonState::Disabled),
-                "Select Previous Match",
+                t!("search.action.select_previous_match"),
                 &SelectPreviousMatch,
                 query_focus.clone(),
                 cx,
@@ -3148,7 +3150,7 @@ impl Render for ProjectSearchBar {
                     .active_match_index
                     .is_none()
                     .then_some(ActionButtonState::Disabled),
-                "Select Next Match",
+                t!("search.action.select_next_match"),
                 &SelectNextMatch,
                 query_focus.clone(),
                 cx,
@@ -3193,7 +3195,7 @@ impl Render for ProjectSearchBar {
                 IconButton::new("project-search-filter-button", IconName::Filter)
                     .shape(IconButtonShape::Square)
                     .tooltip(|_window, cx| {
-                        Tooltip::for_action("Toggle Filters", &ToggleFilters, cx)
+                        Tooltip::for_action(t!("search.action.toggle_filters"), &ToggleFilters, cx)
                     })
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.toggle_filters(window, cx);
@@ -3208,7 +3210,7 @@ impl Render for ProjectSearchBar {
                         let focus_handle = focus_handle.clone();
                         move |_window, cx| {
                             Tooltip::for_action_in(
-                                "Toggle Filters",
+                                t!("search.action.toggle_filters"),
                                 &ToggleFilters,
                                 &focus_handle,
                                 cx,
@@ -3223,7 +3225,7 @@ impl Render for ProjectSearchBar {
                     .as_ref()
                     .map(|search| search.read(cx).replace_enabled)
                     .and_then(|enabled| enabled.then_some(ActionButtonState::Toggled)),
-                "Toggle Replace",
+                t!("search.action.toggle_replace"),
                 &ToggleReplace,
                 focus_handle.clone(),
                 cx,
@@ -3234,15 +3236,15 @@ impl Render for ProjectSearchBar {
         let is_collapsed = search.results_editor.read(cx).has_any_buffer_folded(cx);
 
         let (icon, tooltip_label) = if is_collapsed {
-            (IconName::ChevronUpDown, "Expand All Search Results")
+            (IconName::ChevronUpDown, t!("search.project_search.expand_all_results"))
         } else {
-            (IconName::ChevronDownUp, "Collapse All Search Results")
+            (IconName::ChevronDownUp, t!("search.project_search.collapse_all_results"))
         };
 
         let expand_button = IconButton::new("project-search-collapse-expand", icon)
             .shape(IconButtonShape::Square)
             .tooltip(move |_, cx| {
-                Tooltip::for_action_in(tooltip_label, &ToggleAllSearchResults, &query_focus, cx)
+                Tooltip::for_action_in(tooltip_label.clone(), &ToggleAllSearchResults, &query_focus, cx)
             })
             .on_click(cx.listener(|this, _, window, cx| {
                 if let Some(active_view) = &this.active_project_search {
@@ -3277,7 +3279,7 @@ impl Render for ProjectSearchBar {
                     "project-search-replace-button",
                     IconName::ReplaceNext,
                     is_search_underway.then_some(ActionButtonState::Disabled),
-                    "Replace Next Match",
+                    t!("search.action.replace_next_match"),
                     &ReplaceNext,
                     focus_handle.clone(),
                     cx,
@@ -3287,7 +3289,7 @@ impl Render for ProjectSearchBar {
                     "project-search-replace-button",
                     IconName::ReplaceAll,
                     Default::default(),
-                    "Replace All Matches",
+                    t!("search.action.replace_all_matches"),
                     &ReplaceAll,
                     focus_handle,
                     cx,
@@ -3326,7 +3328,7 @@ impl Render for ProjectSearchBar {
                     IconButton::new("project-search-opened-only", IconName::FolderSearch)
                         .shape(IconButtonShape::Square)
                         .toggle_state(self.is_opened_only_enabled(cx))
-                        .tooltip(Tooltip::text("Only Search Open Files"))
+                        .tooltip(Tooltip::text(t!("search.project_search.only_search_open_files")))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.toggle_opened_only(window, cx);
                         })),

@@ -2756,7 +2756,7 @@ pub async fn open_remote_worktree(
             cx,
         )
         .prompt_err(
-            t!("git_ui.worktree_picker.connect_failed").as_ref(),
+            zed_i18n::t_static("git_ui.worktree_picker.connect_failed"),
             window,
             cx,
             |_, _, _| None,

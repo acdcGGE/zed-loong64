@@ -7,6 +7,7 @@ use gpui::{App, Entity, SharedString};
 use std::{fmt, ops::Range};
 
 use super::thread_view::subagent_label;
+use zed_i18n::t;
 
 /// Native subagent tool calls report a user cancellation as output with this text.
 const USER_CANCELED_OUTPUT: &str = "User canceled";
@@ -314,12 +315,12 @@ impl SubagentCardState {
             thread_title.or(label)
         };
         title.unwrap_or_else(|| match self.status {
-            SubagentStatus::Canceled => "Subagent Canceled".into(),
-            SubagentStatus::Failed => "Subagent Failed".into(),
+            SubagentStatus::Canceled => t!("agent_ui.thread_view.subagent_canceled").into(),
+            SubagentStatus::Failed => t!("agent_ui.thread_view.subagent_failed").into(),
             SubagentStatus::Running
             | SubagentStatus::Completed
             | SubagentStatus::Unknown
-            | SubagentStatus::Idle => "Spawning Agent…".into(),
+            | SubagentStatus::Idle => t!("agent_ui.thread_view.spawning_agent").into(),
         })
     }
 
@@ -395,10 +396,10 @@ mod tests {
         );
         assert_eq!(labeled.title(None).as_ref(), "Explore");
         for (status, title) in [
-            (SubagentStatus::Running, "Spawning Agent…"),
-            (SubagentStatus::Completed, "Spawning Agent…"),
-            (SubagentStatus::Failed, "Subagent Failed"),
-            (SubagentStatus::Canceled, "Subagent Canceled"),
+            (SubagentStatus::Running, t!("agent_ui.thread_view.spawning_agent")),
+            (SubagentStatus::Completed, t!("agent_ui.thread_view.spawning_agent")),
+            (SubagentStatus::Failed, t!("agent_ui.thread_view.subagent_failed")),
+            (SubagentStatus::Canceled, t!("agent_ui.thread_view.subagent_canceled")),
         ] {
             assert_eq!(card(None, status, None).title(None).as_ref(), title);
         }

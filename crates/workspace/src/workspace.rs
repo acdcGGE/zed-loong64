@@ -175,6 +175,7 @@ use crate::{
 };
 
 pub const SERIALIZATION_THROTTLE_TIME: Duration = Duration::from_millis(200);
+use zed_i18n::t;
 pub const MAX_RECENT_SELECTIONS: usize = 20;
 
 /// Which optional window-title variables are actually referenced by the active
@@ -3560,10 +3561,11 @@ impl Workspace {
             if path_prompt_options.prompt.is_none() {
                 path_prompt_options.prompt = match mode {
                     OpenPathPromptMode::SelectPath => None,
-                    OpenPathPromptMode::CurrentWindow => Some("Open in This Window"),
-                    OpenPathPromptMode::NewWindow => Some("Open in New Window"),
-                }
-                .map(SharedString::from);
+                    OpenPathPromptMode::CurrentWindow => Some("Open in This Window".into()),
+                    OpenPathPromptMode::NewWindow => {
+                        Some(t!("recent_projects.open_in_new_window").into())
+                    }
+                };
             }
             let abs_path = cx.prompt_for_paths(path_prompt_options);
 
@@ -3869,9 +3871,9 @@ impl Workspace {
                     let answer = cx.update(|window, cx| {
                         window.prompt(
                             PromptLevel::Warning,
-                            "Do you want to leave the current call?",
+                            zed_i18n::t_static("workspace.workspace.leave_call_message"),
                             None,
-                            &["Close window and hang up", "Cancel"],
+                            &[t!("workspace.workspace.close_window_hang_up"), t!("workspace.pane.cancel")],
                             cx,
                         )
                     })?;
@@ -4105,9 +4107,9 @@ impl Workspace {
                         );
                         window.prompt(
                             PromptLevel::Warning,
-                            "Do you want to save all changes in the following files?",
+                            zed_i18n::t_static("workspace.workspace.save_all_changes_message"),
                             Some(&detail),
-                            &["Save all", "Discard all", "Cancel"],
+                            &[t!("workspace.pane.save_all"), t!("workspace.pane.discard_all"), t!("workspace.pane.cancel")],
                             cx,
                         )
                     })?;
@@ -6848,7 +6850,7 @@ impl Workspace {
                     cx,
                 )
                 .detach_and_prompt_err(
-                    "Failed to join project",
+                    zed_i18n::t_static("collab_ui.collab_panel.failed_to_join_project"),
                     window,
                     cx,
                     |error, _, _| Some(format!("{error:#}")),
@@ -7917,7 +7919,7 @@ impl Workspace {
             let msg = format!("{display_path} is inside a WSL filesystem, some features may not work unless you open it with WSL remote");
             cx.new(move |cx| {
                 MessageNotification::new(msg, cx)
-                    .primary_message("Open in WSL")
+                    .primary_message(t!("agent_ui.thread_view.open_in_wsl"))
                     .primary_icon(IconName::FolderOpen)
                     .primary_on_click(move |window, cx| {
                         window.dispatch_action(Box::new(remote::OpenWslPath {
@@ -9287,7 +9289,7 @@ impl Workspace {
         div()
             .id("editor-region")
             .role(gpui::Role::Main)
-            .aria_label("Editor")
+            .aria_label(t!("settings_ui.page_data.editor_page_title"))
             .when(window.is_a11y_active(), |this| {
                 this.track_focus(&self.region_focus_handles.editor)
             })
@@ -10029,7 +10031,7 @@ impl WorkspaceError for db::FileDbFailure {
 
     fn primary_action(&self) -> ErrorAction {
         match self {
-            Self::NewerVersion => ErrorAction::new("Check for Updates", Check),
+            Self::NewerVersion => ErrorAction::new(t!("app_menus.zed.check_for_updates"), Check),
             Self::Other => {
                 ErrorAction::new("File an Issue", FileBugReport).with_icon(IconName::Plus)
             }
@@ -11098,9 +11100,9 @@ async fn join_channel_internal(
                 .update(cx, |_, window, cx| {
                     window.prompt(
                         PromptLevel::Warning,
-                        "Do you want to switch channels?",
-                        Some("Leaving this call will unshare your current project."),
-                        &["Yes, Join Channel", "Cancel"],
+                        zed_i18n::t_static("workspace.workspace.switch_channels_message"),
+                        Some(zed_i18n::t_static("workspace.workspace.switch_channels_detail")),
+                        &[t!("workspace.workspace.yes_join_channel"), t!("workspace.pane.cancel")],
                         cx,
                     )
                 })?
@@ -11305,7 +11307,7 @@ pub fn join_channel(
                 active_window
                     .update(cx, |_, window, cx| {
                         let detail: SharedString = match err.error_code() {
-                            ErrorCode::SignedOut => "Please sign in to continue.".into(),
+                            ErrorCode::SignedOut => t!("workspace.workspace.join_channel_signed_out").into(),
                             ErrorCode::UpgradeRequired => concat!(
                                 "Your are running an unsupported version of Zed. ",
                                 "Please update to continue."
@@ -11322,13 +11324,13 @@ pub fn join_channel(
                             )
                             .into(),
                             ErrorCode::Disconnected => {
-                                "Please check your internet connection and try again.".into()
+                                t!("workspace.workspace.join_channel_disconnected").into()
                             }
                             _ => format!("{}\n\nPlease try again.", err).into(),
                         };
                         window.prompt(
                             PromptLevel::Critical,
-                            "Failed to join channel",
+                            zed_i18n::t_static("workspace.workspace.join_channel_failed"),
                             Some(&detail),
                             &["OK"],
                             cx,
@@ -12426,9 +12428,9 @@ pub fn reload(cx: &mut App) {
             .update(cx, |_, window, cx| {
                 window.prompt(
                     PromptLevel::Info,
-                    "Are you sure you want to restart?",
+                    zed_i18n::t_static("workspace.workspace.restart_confirm_message"),
                     None,
-                    &["Restart", "Cancel"],
+                    &[t!("workspace.workspace.restart"), t!("workspace.pane.cancel")],
                     cx,
                 )
             })
@@ -13970,7 +13972,7 @@ mod tests {
             w.prepare_to_close(CloseIntent::CloseWindow, window, cx)
         });
         cx.executor().run_until_parked();
-        cx.simulate_prompt_answer("Cancel"); // cancel save all
+        cx.simulate_prompt_answer(t!("workspace.pane.cancel")); // cancel save all
         cx.executor().run_until_parked();
         assert!(!cx.has_pending_prompt());
         assert!(!task.await.unwrap());
@@ -14053,7 +14055,7 @@ mod tests {
             .unwrap();
 
         // User cancels the save prompt from workspace B
-        cx.simulate_prompt_answer("Cancel");
+        cx.simulate_prompt_answer(t!("workspace.pane.cancel"));
         cx.run_until_parked();
 
         // Window should still exist because workspace B's close was cancelled
@@ -14130,7 +14132,7 @@ mod tests {
             .unwrap();
 
         // Cancel the prompt — user stays on workspace B.
-        cx.simulate_prompt_answer("Cancel");
+        cx.simulate_prompt_answer(t!("workspace.pane.cancel"));
         cx.run_until_parked();
         let removed = remove_task.await.unwrap();
         assert!(!removed, "removal should have been cancelled");
@@ -14162,7 +14164,7 @@ mod tests {
         cx.run_until_parked();
 
         // Accept the save prompt.
-        cx.simulate_prompt_answer("Don't Save");
+        cx.simulate_prompt_answer(t!("workspace.pane.dont_save"));
         cx.run_until_parked();
         let removed = remove_task.await.unwrap();
         assert!(removed, "removal should have succeeded");
@@ -14256,7 +14258,7 @@ mod tests {
             "closing a no-folder workspace with a dirty serializable item should prompt, \
              since the workspace will not be reachable after close"
         );
-        cx.simulate_prompt_answer("Don't Save");
+        cx.simulate_prompt_answer(t!("workspace.pane.dont_save"));
         cx.executor().run_until_parked();
 
         assert!(task.await.unwrap());
@@ -14292,7 +14294,7 @@ mod tests {
         cx.executor().run_until_parked();
 
         assert!(cx.has_pending_prompt());
-        cx.simulate_prompt_answer("Cancel");
+        cx.simulate_prompt_answer(t!("workspace.pane.cancel"));
         cx.executor().run_until_parked();
 
         assert!(!workspace.read_with(cx, |workspace, _| workspace.removing));
@@ -14326,7 +14328,7 @@ mod tests {
         cx.executor().run_until_parked();
 
         assert!(cx.has_pending_prompt());
-        cx.simulate_prompt_answer("Save");
+        cx.simulate_prompt_answer(t!("workspace.pane.save"));
         cx.executor().run_until_parked();
 
         assert!(!workspace.read_with(cx, |workspace, _| workspace.removing));
@@ -14402,7 +14404,7 @@ mod tests {
             "replacing a workspace with a dirty serializable item should prompt, \
              since the workspace will be detached afterwards"
         );
-        cx.simulate_prompt_answer("Don't Save");
+        cx.simulate_prompt_answer(t!("workspace.pane.dont_save"));
         cx.executor().run_until_parked();
 
         assert!(task.await.unwrap());
@@ -14481,7 +14483,7 @@ mod tests {
             "a save/discard prompt should be shown for the dirty scratch item \
              when its serialization fails"
         );
-        cx.simulate_prompt_answer("Don't Save");
+        cx.simulate_prompt_answer(t!("workspace.pane.dont_save"));
         cx.executor().run_until_parked();
 
         // Preparing to close succeeds, even though serialization failed.
@@ -14543,7 +14545,7 @@ mod tests {
         cx.executor().run_until_parked();
 
         assert!(cx.has_pending_prompt());
-        cx.simulate_prompt_answer("Save all");
+        cx.simulate_prompt_answer(t!("workspace.pane.save_all"));
 
         cx.executor().run_until_parked();
 
@@ -14558,7 +14560,7 @@ mod tests {
         assert!(cx.has_pending_prompt());
 
         // Cancel saving item 3.
-        cx.simulate_prompt_answer("Discard Edits");
+        cx.simulate_prompt_answer(t!("workspace.pane.discard_edits"));
         cx.executor().run_until_parked();
 
         // Item 3 is reloaded. There's a prompt to save item 4.
@@ -14700,7 +14702,7 @@ mod tests {
 
         // With best-effort close, cancelling item 1 keeps it open but items 4
         // and (3,4) still close since their entries exist in left pane.
-        cx.simulate_prompt_answer("Cancel");
+        cx.simulate_prompt_answer(t!("workspace.pane.cancel"));
         close.await;
 
         right_pane.read_with(cx, |pane, _| {
@@ -14734,7 +14736,7 @@ mod tests {
         // But we can only save whole items, so saving (2,3) for entry 3 includes 2.
         // assert!(!details.contains("2.txt"));
 
-        cx.simulate_prompt_answer("Save all");
+        cx.simulate_prompt_answer(t!("workspace.pane.save_all"));
         cx.executor().run_until_parked();
         close.await;
 
@@ -18074,7 +18076,7 @@ mod tests {
             cx.has_pending_prompt(),
             "Dirty multi buffer should prompt a save dialog"
         );
-        cx.simulate_prompt_answer("Save");
+        cx.simulate_prompt_answer(t!("workspace.pane.save"));
         cx.background_executor.run_until_parked();
         close_multi_buffer_task
             .await
