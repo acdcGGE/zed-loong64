@@ -1,6 +1,5 @@
 mod branch_mode;
 
-use zed_i18n::t;
 use git_ui_core::askpass_modal::AskPassModal;
 pub(crate) use git_ui_core::notifications::{open_output, show_error_toast};
 use language_model_selector::{LanguageModelSelector, language_model_picker, toggle_in_settings};
@@ -33,14 +32,13 @@ use editor::{Editor, EditorElement, EditorMode, MultiBuffer, MultiBufferOffset, 
 use editor::{EditorStyle, RewrapOptions};
 use file_icons::FileIcons;
 use futures::StreamExt as _;
-use futures::channel::oneshot::Canceled;
 use git::Oid;
 use git::commit::ParsedCommitMessage;
 use git::repository::{
     Branch, CommitData, CommitDetails, CommitOptions, CommitSummary, DiffType, FetchOptions,
-    GitCommitTemplate, GitCommitter, InitialGraphCommitData, LogOrder, LogSource, PushOptions,
-    Remote, RemoteCommandOutput, ResetMode, Upstream, UpstreamTracking, UpstreamTrackingStatus,
-    get_git_committer,
+    GitAccess, GitCommitTemplate, GitCommitter, InitialGraphCommitData, LogOrder, LogSource,
+    PushOptions, Remote, RemoteCommandOutput, ResetMode, Upstream, UpstreamTracking,
+    UpstreamTrackingStatus, get_git_committer,
 };
 use git::stash::GitStash;
 use git::status::{DiffStat, StageStatus};
@@ -56,9 +54,9 @@ use git::{
 use gpui::{
     AbsoluteLength, Action, Anchor, AnyElement, AsyncApp, AsyncWindowContext, ClickEvent,
     ClipboardItem, DismissEvent, Empty, Entity, EventEmitter, FocusHandle, Focusable, KeyContext,
-    MouseButton, MouseDownEvent, Pixels, Point, PromptLevel, ScrollStrategy, Subscription, Task,
-    TaskExt, TextStyle, UniformListScrollHandle, WeakEntity, actions, anchored, deferred,
-    uniform_list,
+    MouseButton, MouseDownEvent, Pixels, Point, PromptLevel, ReadGlobal, ScrollStrategy,
+    Subscription, Task, TaskExt, TextStyle, UniformListScrollHandle, WeakEntity, actions, anchored,
+    deferred, uniform_list,
 };
 use itertools::Itertools;
 use language::{Buffer, BufferEvent, File};
@@ -69,11 +67,10 @@ use language_model::{
 use menu;
 use multi_buffer::ExcerptBoundaryInfo;
 use notifications::status_toast::StatusToast;
-use project::git_store::GitAccess;
 use project::{
     Fs, Project, ProjectPath,
     git_store::{
-        CommitDataState, GitStoreEvent, Repository, RepositoryEvent, RepositoryId,
+        CommitDataState, GitStore, GitStoreEvent, Repository, RepositoryEvent, RepositoryId,
         diff_buffer_list::{BranchDiffEvent, DiffBase, DiffBufferList},
         pending_op,
     },
@@ -224,11 +221,11 @@ enum StashKind {
 }
 
 impl StashKind {
-    fn title(self) -> SharedString {
+    fn title(self) -> &'static str {
         match self {
-            StashKind::All => t!("git_ui.git_panel.stash_all").into(),
-            StashKind::Tracked => t!("git_ui.git_panel.stash_tracked").into(),
-            StashKind::Staged => t!("git_ui.git_panel.stash_staged").into(),
+            StashKind::All => "Stash All",
+            StashKind::Tracked => "Stash Tracked",
+            StashKind::Staged => "Stash Staged",
         }
     }
 
@@ -369,13 +366,13 @@ fn git_panel_context_menu(
             .action_disabled_when(!has_staged_changes, "Unstage All", UnstageAll.boxed_clone())
             .action_disabled_when(
                 !has_staged_tracked_changes,
-                t!("git_ui.common.restore_all_changes"),
+                "Restore All Changes",
                 RestoreTrackedFiles.boxed_clone(),
             )
             .separator()
             .action_disabled_when(
                 !(has_new_changes || has_tracked_changes),
-                t!("git_ui.git_panel.stash_all"),
+                "Stash All",
                 StashAll.boxed_clone(),
             )
             // Offer the stash variant that matches how the list is currently grouped,
@@ -383,14 +380,14 @@ fn git_panel_context_menu(
             .when(group_by == GitPanelGroupBy::Status, |context_menu| {
                 context_menu.action_disabled_when(
                     !has_tracked_changes,
-                    t!("git_ui.git_panel.stash_tracked"),
+                    "Stash Tracked",
                     StashTracked.boxed_clone(),
                 )
             })
             .when(group_by == GitPanelGroupBy::Staging, |context_menu| {
                 context_menu.action_disabled_when(
                     !has_staged_changes,
-                    t!("git_ui.git_panel.stash_staged"),
+                    "Stash Staged",
                     StashStaged.boxed_clone(),
                 )
             })
@@ -405,12 +402,12 @@ fn git_panel_context_menu(
             .separator()
             .action_disabled_when(
                 !has_staged_tracked_changes,
-                t!("git_ui.git_panel.discard_tracked_changes"),
+                "Discard Tracked Changes",
                 RestoreTrackedFiles.boxed_clone(),
             )
             .action_disabled_when(
                 !has_untracked_files,
-                t!("git_ui.git_panel.trash_untracked_files"),
+                "Trash Untracked Files",
                 TrashUntrackedFiles.boxed_clone(),
             )
     })
@@ -433,10 +430,10 @@ fn git_panel_view_options_menu(
 
         context_menu
             .context(focus_handle.clone())
-            .header(t!("git_ui.common.view"))
+            .header("View")
             .item({
                 let view_options_menu_state = view_options_menu_state.clone();
-                ContextMenuEntry::new(t!("git_ui.git_panel.view_list"))
+                ContextMenuEntry::new("List")
                     .toggle(IconPosition::End, !state.tree_view)
                     .handler(move |window, cx| {
                         if state.tree_view {
@@ -450,7 +447,7 @@ fn git_panel_view_options_menu(
             })
             .item({
                 let view_options_menu_state = view_options_menu_state.clone();
-                ContextMenuEntry::new(t!("git_ui.git_panel.view_tree"))
+                ContextMenuEntry::new("Tree")
                     .toggle(IconPosition::End, state.tree_view)
                     .handler(move |window, cx| {
                         if !state.tree_view {
@@ -464,10 +461,10 @@ fn git_panel_view_options_menu(
             })
             .when(!state.tree_view, |this| {
                 this.separator()
-                    .header(t!("git_ui.git_panel.sort_by_header"))
+                    .header("Sort By")
                     .item({
                         let view_options_menu_state = view_options_menu_state.clone();
-                        ContextMenuEntry::new(t!("git_ui.git_panel.sort_by_path"))
+                        ContextMenuEntry::new("Path")
                             .toggle(IconPosition::End, state.sort_by == GitPanelSortBy::Path)
                             .handler(move |window, cx| {
                                 if !state.tree_view {
@@ -481,7 +478,7 @@ fn git_panel_view_options_menu(
                     })
                     .item({
                         let view_options_menu_state = view_options_menu_state.clone();
-                        ContextMenuEntry::new(t!("git_ui.git_panel.sort_by_name"))
+                        ContextMenuEntry::new("Name")
                             .toggle(IconPosition::End, state.sort_by == GitPanelSortBy::Name)
                             .handler(move |window, cx| {
                                 if !state.tree_view {
@@ -496,10 +493,10 @@ fn git_panel_view_options_menu(
             })
             .when(show_group_by, |this| {
                 this.separator()
-                    .header(t!("git_ui.git_panel.group_by_header"))
+                    .header("Group By")
                     .item({
                         let view_options_menu_state = view_options_menu_state.clone();
-                        ContextMenuEntry::new(t!("git_ui.git_panel.group_by_none"))
+                        ContextMenuEntry::new("None")
                             .toggle(IconPosition::End, state.group_by == GitPanelGroupBy::None)
                             .handler(move |window, cx| {
                                 if state.group_by != GitPanelGroupBy::None {
@@ -513,7 +510,7 @@ fn git_panel_view_options_menu(
                     })
                     .item({
                         let view_options_menu_state = view_options_menu_state.clone();
-                        ContextMenuEntry::new(t!("git_ui.git_panel.group_by_tracked_untracked"))
+                        ContextMenuEntry::new("Tracked & Untracked")
                             .toggle(IconPosition::End, state.group_by == GitPanelGroupBy::Status)
                             .handler(move |window, cx| {
                                 if state.group_by != GitPanelGroupBy::Status {
@@ -527,7 +524,7 @@ fn git_panel_view_options_menu(
                     })
                     .item({
                         let view_options_menu_state = view_options_menu_state.clone();
-                        ContextMenuEntry::new(t!("git_ui.git_panel.group_by_staged_unstaged"))
+                        ContextMenuEntry::new("Staged & Unstaged")
                             .toggle(
                                 IconPosition::End,
                                 state.group_by == GitPanelGroupBy::Staging,
@@ -780,11 +777,11 @@ impl StageIntent {
         }
     }
 
-    fn label(self, stage_status: impl FnOnce() -> StageStatus) -> SharedString {
+    fn label(self, stage_status: impl FnOnce() -> StageStatus) -> &'static str {
         if self.resolve_with(stage_status) {
-            t!("git_ui.common.stage").into()
+            "Stage"
         } else {
-            t!("git_ui.common.unstage").into()
+            "Unstage"
         }
     }
 }
@@ -821,14 +818,14 @@ impl GitHeaderEntry {
             Section::Branch => false,
         }
     }
-    pub fn title(&self) -> SharedString {
+    pub fn title(&self) -> &'static str {
         match self.header {
-            Section::Conflict => t!("git_ui.git_panel.section_conflicts").into(),
-            Section::Tracked => t!("git_ui.git_panel.section_tracked").into(),
-            Section::New => t!("git_ui.git_panel.section_untracked").into(),
-            Section::Staged => t!("git_ui.git_panel.section_staged").into(),
-            Section::Unstaged => t!("git_ui.git_panel.section_unstaged").into(),
-            Section::Branch => t!("git_ui.git_panel.section_branch_changes").into(),
+            Section::Conflict => "Conflicts",
+            Section::Tracked => "Tracked",
+            Section::New => "Untracked",
+            Section::Staged => "Staged",
+            Section::Unstaged => "Unstaged",
+            Section::Branch => "Branch Changes",
         }
     }
 }
@@ -1238,35 +1235,35 @@ impl TruncatedPatch {
 }
 
 struct EntryMenuTitles {
-    copy_path: SharedString,
-    copy_relative_path: SharedString,
-    open_diff: SharedString,
-    open_file_diff: SharedString,
-    view_file: SharedString,
-    view_file_history: SharedString,
+    copy_path: &'static str,
+    copy_relative_path: &'static str,
+    open_diff: &'static str,
+    open_file_diff: &'static str,
+    view_file: &'static str,
+    view_file_history: &'static str,
 }
 
 impl EntryMenuTitles {
     fn new(file_count: usize) -> Self {
         let plural = file_count > 1;
         Self {
-            copy_path: if plural { "Copy Paths".into() } else { "Copy Path".into() },
+            copy_path: if plural { "Copy Paths" } else { "Copy Path" },
             copy_relative_path: if plural {
-                t!("git_ui.git_panel.copy_relative_paths").into()
+                "Copy Relative Paths"
             } else {
-                t!("git_ui.git_panel.copy_relative_path").into()
+                "Copy Relative Path"
             },
-            open_diff: if plural { t!("git_ui.git_panel.open_diffs").into() } else { t!("git_ui.git_panel.open_diff").into() },
+            open_diff: if plural { "Open Diffs" } else { "Open Diff" },
             open_file_diff: if plural {
-                t!("git_ui.git_panel.open_file_diffs").into()
+                "Open File Diffs"
             } else {
-                t!("git_ui.git_panel.open_file_diff").into()
+                "Open File Diff"
             },
-            view_file: if plural { t!("git_ui.git_panel.view_files").into() } else { t!("git_ui.git_panel.view_file").into() },
+            view_file: if plural { "View Files" } else { "View File" },
             view_file_history: if plural {
-                t!("git_ui.git_panel.view_file_histories").into()
+                "View File Histories"
             } else {
-                t!("git_ui.git_panel.view_file_history").into()
+                "View File History"
             },
         }
     }
@@ -1302,10 +1299,7 @@ fn repository_display_name(
 pub struct GitPanel {
     pub(crate) active_repository: Option<Entity<Repository>>,
     pub(crate) commit_editor: Entity<Editor>,
-    /// Whether the commit editor should fill the vertical height of the panel.
-    commit_editor_expanded: bool,
-    /// Whether the commit editor is hidden, leaving only the commit button row.
-    commit_editor_collapsed: bool,
+    commit_editor_layout: CommitEditorLayout,
     /// Set once the user toggles the editor here, so an untouched workspace keeps
     /// following `git_panel.commit_editor` instead of pinning its first value.
     commit_editor_toggled: bool,
@@ -1367,7 +1361,8 @@ pub struct GitPanel {
     _commit_message_buffer_subscription: Option<Subscription>,
     _repo_subscriptions: Vec<Subscription>,
     _settings_subscription: Subscription,
-    git_access: Option<GitAccess>,
+    git_access: Option<Result<GitAccess, SharedString>>,
+    git_access_task: Option<Task<()>>,
     commit_menu_handle: PopoverMenuHandle<ContextMenu>,
     changes_actions_menu_handle: PopoverMenuHandle<ContextMenu>,
     commit_message_model_selector: Entity<LanguageModelSelector>,
@@ -1380,6 +1375,40 @@ pub struct GitPanel {
     change_entries: Vec<GitStatusEntry>,
     /// Diff editors look up a file's entry for every header they draw.
     change_entry_indices: HashMap<RepoPath, usize>,
+}
+
+/// The layout of the commit editor within the Git panel
+#[derive(Debug, PartialEq)]
+enum CommitEditorLayout {
+    Embedded,
+    Expanded,
+    Collapsed,
+}
+
+impl CommitEditorLayout {
+    fn is_expanded(&self) -> bool {
+        matches!(self, CommitEditorLayout::Expanded)
+    }
+
+    fn is_collapsed(&self) -> bool {
+        matches!(self, CommitEditorLayout::Collapsed)
+    }
+
+    fn editor_mode(&self) -> EditorMode {
+        match self {
+            CommitEditorLayout::Expanded => EditorMode::Full {
+                scale_ui_elements_with_buffer_font_size: false,
+                show_active_line_background: false,
+                sizing_behavior: SizingBehavior::ExcludeOverscrollMargin,
+            },
+            CommitEditorLayout::Embedded | CommitEditorLayout::Collapsed => {
+                EditorMode::AutoHeight {
+                    min_lines: MAX_PANEL_EDITOR_LINES,
+                    max_lines: Some(MAX_PANEL_EDITOR_LINES),
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1435,7 +1464,7 @@ pub(crate) fn commit_message_editor(
     commit_editor.set_use_modal_editing(true);
     commit_editor.set_show_wrap_guides(false, cx);
     commit_editor.set_show_indent_guides(false, cx);
-    let placeholder = placeholder.unwrap_or(t!("git_ui.git_panel.enter_commit_message").into());
+    let placeholder = placeholder.unwrap_or("Enter commit message".into());
     commit_editor.set_placeholder_text(&placeholder, window, cx);
     commit_editor.set_custom_context_menu(|editor, _point, window, cx| {
         let has_selection = editor.has_non_empty_selection(&editor.display_snapshot(cx));
@@ -1555,7 +1584,7 @@ impl GitPanel {
                 // whatever this workspace last persisted.
                 if commit_editor != was_commit_editor {
                     let collapsed = commit_editor == GitPanelCommitEditor::Collapsed;
-                    if collapsed != this.commit_editor_collapsed {
+                    if collapsed != this.commit_editor_layout.is_collapsed() {
                         this.toggle_commit_editor(&Default::default(), window, cx);
                     }
                 }
@@ -1655,7 +1684,7 @@ impl GitPanel {
                         this.schedule_update(window, cx);
                     }
                     GitStoreEvent::GlobalConfigurationUpdated => {
-                        this.git_access = None;
+                        this.reset_git_access();
                         this.schedule_update(window, cx);
                     }
                     GitStoreEvent::IndexWriteError(error) => {
@@ -1717,8 +1746,11 @@ impl GitPanel {
             let mut this = Self {
                 active_repository,
                 commit_editor,
-                commit_editor_expanded: false,
-                commit_editor_collapsed,
+                commit_editor_layout: if commit_editor_collapsed {
+                    CommitEditorLayout::Collapsed
+                } else {
+                    CommitEditorLayout::Embedded
+                },
                 commit_editor_toggled: commit_editor_was_serialized,
                 conflicted_count: 0,
                 conflicted_staged_count: 0,
@@ -1777,6 +1809,7 @@ impl GitPanel {
                 _repo_subscriptions: Vec::new(),
                 _settings_subscription,
                 git_access: None,
+                git_access_task: None,
                 commit_menu_handle: PopoverMenuHandle::default(),
                 changes_actions_menu_handle: PopoverMenuHandle::default(),
                 commit_message_model_selector: model_selector,
@@ -2280,7 +2313,7 @@ impl GitPanel {
         let signoff_enabled = self.signoff_enabled;
         let commit_editor_collapsed = self
             .commit_editor_toggled
-            .then_some(self.commit_editor_collapsed);
+            .then_some(self.commit_editor_layout.is_collapsed());
         let commit_messages = self.serialized_commit_messages(cx);
         let kvp = KeyValueStore::global(cx);
 
@@ -2821,8 +2854,11 @@ impl GitPanel {
     }
 
     fn focus_editor(&mut self, _: &FocusEditor, window: &mut Window, cx: &mut Context<Self>) {
+        if self.active_repository.is_none() {
+            return;
+        }
         self.set_active_tab(GitPanelTab::Changes, window, cx);
-        if self.commit_editor_collapsed {
+        if self.commit_editor_layout.is_collapsed() {
             self.toggle_commit_editor(&ToggleCommitEditor, window, cx);
         }
         self.commit_editor.update(cx, |editor, cx| {
@@ -2992,10 +3028,15 @@ impl GitPanel {
         let Some(repository) = self.active_repository.clone() else {
             return;
         };
+        let diff_base = Self::diff_base_for_section(
+            self.selected_entry
+                .and_then(|index| self.section_for_entry_index(index)),
+        );
         for entry in self.effective_status_entries() {
             SoloDiffView::open_or_focus(
                 entry,
                 repository.clone(),
+                diff_base.clone(),
                 self.workspace.clone(),
                 window,
                 cx,
@@ -3356,9 +3397,9 @@ impl GitPanel {
                 .all(|target| target.scope == DiscardScope::Unstaged)
                 && tracked.iter().any(DiscardTarget::keeps_staged_changes)
             {
-                t!("git_ui.git_panel.unstaged_changes")
+                "unstaged changes"
             } else {
-                "changes".into()
+                "changes"
             };
 
             let prompt = if skip_prompt {
@@ -3372,17 +3413,14 @@ impl GitPanel {
                 let (message, confirm_text) = if entry.status.is_deleted() {
                     (
                         "Are you sure you want to restore ".to_string(),
-                        t!("git_ui.git_panel.restore_file").to_string(),
+                        "Restore File",
                     )
                 } else if is_trashed {
-                    (
-                        "Trash ".to_string(),
-                        t!("git_ui.git_panel.trash").to_string(),
-                    )
+                    ("Trash ".to_string(), "Trash")
                 } else {
                     (
                         format!("Are you sure you want to discard {changes} to "),
-                        t!("git_ui.git_panel.discard_changes").to_string(),
+                        "Discard Changes",
                     )
                 };
 
@@ -3399,7 +3437,7 @@ impl GitPanel {
                         )
                     ),
                     None,
-                    &[confirm_text.as_str(), t!("git_ui.common.cancel").as_ref()],
+                    &[confirm_text, "Cancel"],
                     cx,
                 ))
             } else {
@@ -3407,17 +3445,14 @@ impl GitPanel {
                     (0, 0) => return Some(()),
                     (tracked_count, 0) => (
                         format!("Discard {changes} to {tracked_count} files?"),
-                        t!("git_ui.git_panel.discard").to_string(),
+                        "Discard",
                     ),
-                    (0, untracked_count) => (
-                        format!("Trash {untracked_count} files?"),
-                        "Trash".to_string(),
-                    ),
+                    (0, untracked_count) => (format!("Trash {untracked_count} files?"), "Trash"),
                     (tracked_count, untracked_count) => (
                         format!(
                             "Discard {changes} to {tracked_count} files and trash {untracked_count} files?"
                         ),
-                        t!("git_ui.git_panel.discard_and_trash").to_string(),
+                        "Discard and Trash",
                     ),
                 };
 
@@ -3425,7 +3460,7 @@ impl GitPanel {
                     PromptLevel::Warning,
                     &message,
                     None,
-                    &[confirm_text.as_str(), t!("git_ui.common.cancel").as_ref()],
+                    &[confirm_text, "Cancel"],
                     cx,
                 ))
             };
@@ -3474,7 +3509,7 @@ impl GitPanel {
                 Ok(())
             })
             .detach_and_prompt_err(
-                t!("git_ui.git_panel.revert_failed").as_ref(),
+                "Failed to revert changes",
                 window,
                 cx,
                 |e, _, _| Some(format!("{e}")),
@@ -3611,7 +3646,7 @@ impl GitPanel {
             Cancel,
         }
         let prompt = prompt(
-            t!("git_ui.git_panel.discard_changes_to_files").as_ref(),
+            "Discard changes to these files?",
             Some(&details),
             window,
             cx,
@@ -3674,7 +3709,7 @@ impl GitPanel {
             details.push_str(&format!("\nand {} more…", to_delete.len() - 5))
         }
 
-        let prompt = prompt(t!("git_ui.git_panel.trash_these_files").as_ref(), Some(&details), window, cx);
+        let prompt = prompt("Trash these files?", Some(&details), window, cx);
         cx.spawn_in(window, async move |_, cx| {
             match prompt.await? {
                 TrashCancel::Trash => {}
@@ -3705,7 +3740,7 @@ impl GitPanel {
             }
             Ok(())
         })
-        .detach_and_prompt_err(t!("git_ui.git_panel.trash_files_failed").as_ref(), window, cx, |e, _, _| {
+        .detach_and_prompt_err("Failed to trash files", window, cx, |e, _, _| {
             Some(format!("{e}"))
         });
     }
@@ -4350,7 +4385,7 @@ impl GitPanel {
             return;
         };
         let error_spawn = |message, window: &mut Window, cx: &mut App| {
-            let prompt = window.prompt(PromptLevel::Warning, message, None, &[t!("auto_update.ok").as_ref()], cx);
+            let prompt = window.prompt(PromptLevel::Warning, message, None, &["OK"], cx);
             cx.spawn(async move |_| {
                 prompt.await.ok();
             })
@@ -4359,7 +4394,7 @@ impl GitPanel {
 
         if self.has_unstaged_conflicts() {
             error_spawn(
-                t!("git_ui.git_panel.conflicts_must_stage_before_commit").as_ref(),
+                "There are still conflicts. You must stage these before committing",
                 window,
                 cx,
             );
@@ -4396,7 +4431,7 @@ impl GitPanel {
                 .collect::<Vec<_>>();
 
             if changed_files.is_empty() && !options.amend {
-                error_spawn(t!("git_ui.git_panel.no_changes_to_commit").as_ref(), window, cx);
+                error_spawn("No changes to commit", window, cx);
                 return;
             }
 
@@ -4489,7 +4524,7 @@ impl GitPanel {
         let mut cx = window.to_async(cx);
 
         async move {
-            let repo = repo.context(t!("git_ui.git_panel.no_active_repository"))?;
+            let repo = repo.context("No active repository")?;
 
             let pushed_to: Vec<SharedString> = repo
                 .update(&mut cx, |repo, _| repo.check_for_pushed_commits())
@@ -4509,7 +4544,7 @@ impl GitPanel {
                     pushed_to.into_iter().join(", ")
                 );
                 let result = cx
-                    .update(|window, cx| prompt(t!("git_ui.git_panel.are_you_sure").as_ref(), Some(&detail), window, cx))?
+                    .update(|window, cx| prompt("Are you sure?", Some(&detail), window, cx))?
                     .await?;
 
                 match result {
@@ -4541,11 +4576,11 @@ impl GitPanel {
         }?;
 
         let action_text = if git_status_entry.status.is_deleted() {
-            Some(t!("git_ui.common.delete"))
+            Some("Delete")
         } else if git_status_entry.status.is_created() {
-            Some(t!("git_ui.common.create"))
+            Some("Create")
         } else if git_status_entry.status.is_modified() {
-            Some("Update".into())
+            Some("Update")
         } else {
             None
         }?;
@@ -5006,7 +5041,7 @@ impl GitPanel {
             let selection = cx
                 .update(|window, cx| {
                     picker_prompt::prompt(
-                        t!("git_ui.git_panel.pick_remote_to_fetch").as_ref(),
+                        "Pick which remote to fetch",
                         remotes.iter().map(|r| r.name()).collect(),
                         workspace,
                         window,
@@ -5106,9 +5141,9 @@ impl GitPanel {
         } else if worktrees.is_empty() {
             let result = window.prompt(
                 PromptLevel::Warning,
-                t!("git_ui.git_panel.init_repo_failed").as_ref(),
-                Some(t!("git_ui.git_panel.open_directory_first").as_ref()),
-                &[t!("auto_update.ok").as_ref()],
+                "Unable to initialize a git repository",
+                Some("Open a directory first"),
+                &["OK"],
                 cx,
             );
             cx.background_executor()
@@ -5134,7 +5169,7 @@ impl GitPanel {
                 })
                 .collect_vec();
             let prompt = picker_prompt::prompt(
-                t!("git_ui.git_panel.pick_init_directory").as_ref(),
+                "Where would you like to initialize this git repository?",
                 worktree_directories,
                 self.workspace.clone(),
                 window,
@@ -5353,20 +5388,31 @@ impl GitPanel {
             repository.snapshot().work_directory_abs_path
         });
 
-        if let Some(path_str) = path.to_str() {
-            let path_arg = String::from(path_str);
-            let args = vec![
-                String::from("--global"),
-                String::from("--add"),
-                String::from("safe.directory"),
-                path_arg,
-            ];
-
-            self.project
-                .read(cx)
-                .git_config(path, args, cx)
-                .detach_and_log_err(cx);
-        }
+        let git_config = match path.to_str() {
+            Some(path_str) => {
+                let path_arg = String::from(path_str);
+                let args = vec![
+                    String::from("--global"),
+                    String::from("--add"),
+                    String::from("safe.directory"),
+                    path_arg,
+                ];
+                self.project.read(cx).git_config(path, args, cx)
+            }
+            None => Task::ready(Err(anyhow::anyhow!("{path:?} is not a valid UTF-8 path"))),
+        };
+        cx.spawn(async move |git_panel, cx| match git_config.await {
+            Ok(_) => cx.update(GitStore::rescan_after_global_config_write),
+            Err(error) => {
+                log::error!("Error while adding a safe directory: {error:?}");
+                git_panel
+                    .update(cx, |git_panel, cx| {
+                        git_panel.show_error_toast("config", error, cx)
+                    })
+                    .ok();
+            }
+        })
+        .detach();
     }
 
     pub fn create_pull_request(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -5388,7 +5434,7 @@ impl GitPanel {
         let repository = self
             .active_repository
             .as_ref()
-            .ok_or_else(|| anyhow::anyhow!(t!("git_ui.git_panel.no_active_repository")))?
+            .ok_or_else(|| anyhow::anyhow!("No active repository"))?
             .read(cx);
         let branch = repository
             .branch
@@ -5494,7 +5540,7 @@ impl GitPanel {
         let mut cx = window.to_async(cx);
 
         async move {
-            let repo = repo.context(t!("git_ui.git_panel.no_active_repository"))?;
+            let repo = repo.context("No active repository")?;
             let current_remotes: Vec<Remote> = repo
                 .update(&mut cx, |repo, _| {
                     let current_branch = if always_select {
@@ -5514,7 +5560,7 @@ impl GitPanel {
             let selection = cx
                 .update(|window, cx| {
                     picker_prompt::prompt(
-                        t!("git_ui.git_panel.pick_remote_to_push").as_ref(),
+                        "Pick which remote to push to",
                         current_remotes.clone(),
                         workspace,
                         window,
@@ -5860,7 +5906,7 @@ impl GitPanel {
                 // restores the pre-amend draft into that repository's buffer.
                 self.set_amend_pending(false, cx);
             }
-            self.git_access = None;
+            self.reset_git_access();
             self._repo_subscriptions.clear();
             if self.active_tab == GitPanelTab::History {
                 self.set_commit_history(CommitHistory::Loading, cx);
@@ -5919,7 +5965,9 @@ impl GitPanel {
                 // request may never resolve (for example, a collab host that
                 // doesn't know about `LoadCommitTemplate`) and must not block the
                 // commit editor from attaching to the shared buffer.
-                let buffer = load_buffer.await?;
+                let Some(buffer) = load_buffer.await? else {
+                    return Ok(());
+                };
                 git_panel.update_in(cx, |git_panel, window, cx| {
                     if git_panel
                         .commit_editor
@@ -6002,6 +6050,11 @@ impl GitPanel {
         });
     }
 
+    fn reset_git_access(&mut self) {
+        self.git_access = None;
+        self.git_access_task = None;
+    }
+
     fn update_visible_entries(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let path_style = self.project.read(cx).path_style(cx);
         let selected_change = self.selected_entry.and_then(|index| {
@@ -6016,7 +6069,7 @@ impl GitPanel {
         let active_repository = self.project.read(cx).active_repository(cx);
         if active_repository != self.active_repository {
             self.active_repository = active_repository;
-            self.git_access = None;
+            self.reset_git_access();
             self.clear_marks();
             self.reset_branch_state(window, cx);
         }
@@ -6047,29 +6100,20 @@ impl GitPanel {
         let is_tree_view = matches!(self.view_mode, GitPanelViewMode::Tree(_));
 
         if let Some(active_repo) = self.active_repository.as_ref() {
-            if self.git_access.is_none() {
-                let access = active_repo.update(cx, |active_repo, cx| active_repo.access(cx));
+            if self.git_access_task.is_none() {
+                let access = active_repo.read(cx).access(cx);
 
-                cx.spawn_in(window, async move |git_panel, cx| {
-                    // When the user does not own the `.git` folder, the
-                    // `GitStore.spawn_local_git_worker` will fail to create the
-                    // receiver for Git jobs, so this access check will be
-                    // cancelled.
-                    //
-                    // We assume `GitAccess::No` on cancellation. I believe this is
-                    // imprecise, other failures could also cause cancellation, but
-                    // the consequence is just showing the "unsafe repo" UI, which
-                    // seems acceptable for this edge case.
-                    let access = match access.await {
-                        Ok(access) => access,
-                        Err(Canceled) => GitAccess::No,
-                    };
-
-                    git_panel.update(cx, |this, _cx| {
-                        this.git_access = Some(access);
-                    })
-                })
-                .detach_and_log_err(cx);
+                self.git_access_task = Some(cx.spawn_in(window, async move |git_panel, cx| {
+                    let access = access.await.map_err(|error| {
+                        SharedString::from(format!("{error:#}").trim().to_owned())
+                    });
+                    git_panel
+                        .update(cx, |git_panel, cx| {
+                            git_panel.git_access = Some(access);
+                            cx.notify();
+                        })
+                        .ok();
+                }));
             }
         }
 
@@ -6432,7 +6476,7 @@ impl GitPanel {
         self.select_last_entry_if_out_of_bounds(window, cx);
 
         let suggested_commit_message = self.suggest_commit_message(cx);
-        let placeholder_text = suggested_commit_message.unwrap_or(t!("git_ui.git_panel.enter_commit_message").into());
+        let placeholder_text = suggested_commit_message.unwrap_or("Enter commit message".into());
 
         self.commit_editor.update(cx, |editor, cx| {
             editor.set_placeholder_text(&placeholder_text, window, cx)
@@ -6540,6 +6584,14 @@ impl GitPanel {
         }
     }
 
+    fn diff_base_for_section(section: Option<Section>) -> DiffBase {
+        match section {
+            Some(Section::Staged) => DiffBase::Staged,
+            Some(Section::Unstaged) => DiffBase::Index,
+            _ => DiffBase::Head,
+        }
+    }
+
     fn update_counts(&mut self, repo: &Repository) {
         self.show_placeholders = false;
         self.conflicted_count = 0;
@@ -6631,7 +6683,7 @@ impl GitPanel {
                         workspace.show_toast(
                             workspace::Toast::new(
                                 NotificationId::unique::<GitJobQueueToast>(),
-                                t!("git_ui.git_panel.no_active_repository"),
+                                "No active repository",
                             )
                             .autohide(),
                             cx,
@@ -6879,7 +6931,7 @@ impl GitPanel {
             .trigger_with_tooltip(
                 IconButton::new("view-options-menu-trigger", IconName::Filter)
                     .icon_size(IconSize::Small),
-                Tooltip::text(t!("git_ui.git_panel.view_options")),
+                Tooltip::text("View Options"),
             )
             .menu(move |window, cx| {
                 Some(git_panel_view_options_menu(
@@ -6910,14 +6962,14 @@ impl GitPanel {
                             .icon_color(Color::Error)
                             .icon_size(IconSize::Small)
                             .style(ButtonStyle::Tinted(TintColor::Error))
-                            .tooltip(Tooltip::text(t!("git_ui.git_panel.cancel_commit_message_generation")))
+                            .tooltip(Tooltip::text("Cancel Commit Message Generation"))
                             .on_click(cx.listener(|this, _event, _window, cx| {
                                 this.generate_commit_message_task.take();
                                 cx.notify();
                             })),
                     )
                     .child(
-                        Label::new(t!("git_ui.git_panel.generating_commit"))
+                        Label::new("Generating Commit…")
                             .size(LabelSize::Small)
                             .color(Color::Muted),
                     )
@@ -6947,7 +6999,8 @@ impl GitPanel {
 
         let button = if can_commit && has_commit_model_configuration_error {
             button.hoverable_tooltip(move |_window, cx| {
-                cx.new(|_| GenerateCommitMessageConfigurationTooltip).into()
+                cx.new(|cx| GenerateCommitMessageConfigurationTooltip::new(cx))
+                    .into()
             })
         } else {
             button.tooltip(move |_window, cx| {
@@ -6955,7 +7008,7 @@ impl GitPanel {
                     Tooltip::simple("No Changes to Commit", cx)
                 } else {
                     Tooltip::for_action_in(
-                        t!("git_ui.git_panel.generate_commit_message"),
+                        "Generate Commit Message",
                         &git::GenerateCommitMessage,
                         &editor_focus_handle,
                         cx,
@@ -7051,7 +7104,7 @@ impl GitPanel {
                             })
                             .when(has_previous_commit, |this| {
                                 this.toggleable_entry(
-                                    t!("git_ui.common.amend"),
+                                    "Amend",
                                     amend,
                                     IconPosition::Start,
                                     Some(Box::new(Amend)),
@@ -7068,14 +7121,14 @@ impl GitPanel {
                                 )
                             })
                             .toggleable_entry(
-                                t!("git_ui.common.signoff"),
+                                "Signoff",
                                 signoff,
                                 IconPosition::Start,
                                 Some(Box::new(Signoff)),
                                 move |window, cx| window.dispatch_action(Box::new(Signoff), cx),
                             )
                             .item(
-                                ContextMenuEntry::new(t!("git_ui.commit_modal.skip_hooks"))
+                                ContextMenuEntry::new("Skip Hooks")
                                     .toggleable(IconPosition::Start, skip_hooks)
                                     .action(Box::new(SkipHooks))
                                     .handler(move |window, cx| {
@@ -7099,37 +7152,37 @@ impl GitPanel {
         self.generate_commit_message_task.is_some()
     }
 
-    pub fn configure_commit_button(&self, cx: &mut Context<Self>) -> (bool, SharedString) {
+    pub fn configure_commit_button(&self, cx: &mut Context<Self>) -> (bool, &'static str) {
         if self.generate_commit_message_task.is_some() {
-            (false, t!("git_ui.git_panel.generating_commit_message").into())
+            (false, "Generating commit message...")
         } else if self.has_unstaged_conflicts() {
-            (false, t!("git_ui.git_panel.must_resolve_conflicts_before_commit").into())
+            (false, "You must resolve conflicts before committing")
         } else if !self.has_staged_changes() && !self.has_tracked_changes() && !self.amend_pending {
-            (false, t!("git_ui.git_panel.no_changes_to_commit").into())
+            (false, "No changes to commit")
         } else if self.pending_commit.is_some() {
-            (false, t!("git_ui.git_panel.commit_in_progress").into())
+            (false, "Commit in progress")
         } else if !self.has_commit_message(cx) {
-            (false, t!("git_ui.git_panel.no_commit_message").into())
+            (false, "No commit message")
         } else if !self.has_write_access(cx) {
-            (false, t!("git_ui.git_panel.no_write_access").into())
+            (false, "You do not have write access to this project")
         } else {
             (true, self.commit_button_title())
         }
     }
 
-    pub fn commit_button_title(&self) -> SharedString {
+    pub fn commit_button_title(&self) -> &'static str {
         if self.amend_pending {
             if self.has_staged_changes() {
-                t!("git_ui.common.amend").into()
+                "Amend"
             } else if self.has_tracked_changes() {
-                t!("git_ui.git_panel.amend_tracked").into()
+                "Amend Tracked"
             } else {
-                t!("git_ui.common.amend").into()
+                "Amend"
             }
         } else if self.has_staged_changes() {
-            t!("git_ui.common.commit").into()
+            "Commit"
         } else {
-            t!("git_ui.git_panel.commit_tracked").into()
+            "Commit Tracked"
         }
     }
 
@@ -7139,38 +7192,44 @@ impl GitPanel {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.commit_editor_expanded = !self.commit_editor_expanded;
-        self.commit_editor.update(cx, |editor, _cx| {
-            if self.commit_editor_expanded {
-                editor.set_mode(EditorMode::Full {
-                    scale_ui_elements_with_buffer_font_size: false,
-                    show_active_line_background: false,
-                    sizing_behavior: SizingBehavior::ExcludeOverscrollMargin,
-                })
-            } else {
-                editor.set_mode(EditorMode::AutoHeight {
-                    min_lines: MAX_PANEL_EDITOR_LINES,
-                    max_lines: Some(MAX_PANEL_EDITOR_LINES),
-                })
+        let was_collapsed = self.commit_editor_layout.is_collapsed();
+        self.commit_editor_layout = match self.commit_editor_layout {
+            CommitEditorLayout::Expanded => CommitEditorLayout::Embedded,
+            CommitEditorLayout::Embedded | CommitEditorLayout::Collapsed => {
+                CommitEditorLayout::Expanded
             }
+        };
+        self.commit_editor.update(cx, |editor, _cx| {
+            editor.set_mode(self.commit_editor_layout.editor_mode())
         });
-
+        if was_collapsed {
+            self.commit_editor_toggled = true;
+            self.serialize(cx);
+        }
         cx.notify();
     }
 
     fn toggle_commit_editor(
         &mut self,
         _: &ToggleCommitEditor,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.commit_editor_collapsed = !self.commit_editor_collapsed;
+        let was_expanded = self.commit_editor_layout.is_expanded();
+        self.commit_editor_layout = match self.commit_editor_layout {
+            CommitEditorLayout::Collapsed => CommitEditorLayout::Embedded,
+            CommitEditorLayout::Embedded | CommitEditorLayout::Expanded => {
+                CommitEditorLayout::Collapsed
+            }
+        };
         self.commit_editor_toggled = true;
-        // Filling the panel and being hidden are mutually exclusive states, so
-        // collapsing has to undo the fill rather than leave it dangling.
-        if self.commit_editor_collapsed && self.commit_editor_expanded {
-            self.toggle_fill_commit_editor(&Default::default(), window, cx);
+
+        if was_expanded {
+            self.commit_editor.update(cx, |editor, _cx| {
+                editor.set_mode(self.commit_editor_layout.editor_mode());
+            });
         }
+
         self.serialize(cx);
         cx.notify();
     }
@@ -7239,9 +7298,9 @@ impl GitPanel {
 
     fn render_git_changes_actions_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let (text, action, stage, tooltip) = if self.primary_changes_action_stages() {
-            (t!("git_ui.common.stage_all"), StageAll.boxed_clone(), true, "git add --all")
+            ("Stage All", StageAll.boxed_clone(), true, "git add --all")
         } else {
-            (t!("git_ui.common.unstage_all"), UnstageAll.boxed_clone(), false, "git reset")
+            ("Unstage All", UnstageAll.boxed_clone(), false, "git reset")
         };
 
         SplitButton::new(
@@ -7275,7 +7334,7 @@ impl GitPanel {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement> {
-        if matches!(self.git_access, Some(GitAccess::No)) {
+        if matches!(self.git_access, Some(Ok(GitAccess::No) | Err(_))) {
             return None;
         }
 
@@ -7294,6 +7353,7 @@ impl GitPanel {
                 .w_full()
                 .pl_1()
                 .pr_2()
+                .py(DynamicSpacing::Base04.rems(cx))
                 .flex_none()
                 .flex_wrap()
                 .gap_1()
@@ -7313,7 +7373,7 @@ impl GitPanel {
                                                 .color(Color::Muted),
                                         )
                                         .child(
-                                            Label::new(t!("git_ui.commit_context_menu.view_diff"))
+                                            Label::new("View Diff")
                                                 .size(LabelSize::Small)
                                                 .color(Color::Muted),
                                         )
@@ -7327,10 +7387,10 @@ impl GitPanel {
                                 )
                                 .tooltip(move |_window, cx| {
                                     if is_branch_mode {
-                                        Tooltip::simple(t!("git_ui.git_panel.view_branch_diff"), cx)
+                                        Tooltip::simple("View Branch Diff", cx)
                                     } else {
                                         Tooltip::for_action_in(
-                                            t!("git_ui.commit_context_menu.view_diff"),
+                                            "View Diff",
                                             &Diff,
                                             &focus_handle,
                                             cx,
@@ -7428,7 +7488,7 @@ impl GitPanel {
                     .tooltip({
                         move |_window, cx| {
                             Tooltip::for_action_in(
-                                t!("git_ui.git_panel.open_commit_modal"),
+                                "Open Commit Modal",
                                 &git::ExpandCommitEditor,
                                 &editor_focus_handle,
                                 cx,
@@ -7442,7 +7502,7 @@ impl GitPanel {
                     })),
             )
             .child({
-                let (icon, label) = if self.commit_editor_expanded {
+                let (icon, label) = if self.commit_editor_layout.is_expanded() {
                     (IconName::Minimize, "Collapse Commit Editor")
                 } else {
                     (IconName::Maximize, "Expand Commit Editor")
@@ -7470,7 +7530,7 @@ impl GitPanel {
                     }))
             });
 
-        let collapsed = self.commit_editor_collapsed;
+        let collapsed = self.commit_editor_layout.is_collapsed();
         let toggle_commit_editor_button = {
             let (icon, label) = if collapsed {
                 (IconName::ChevronUp, "Show Commit Editor")
@@ -7490,7 +7550,9 @@ impl GitPanel {
         };
 
         let footer = v_flex()
-            .when(self.commit_editor_expanded, |this| this.flex_1().min_h_0())
+            .when(self.commit_editor_layout.is_expanded(), |this| {
+                this.flex_1().min_h_0()
+            })
             .child(PanelRepoFooter::new(
                 display_name,
                 branch,
@@ -7523,7 +7585,9 @@ impl GitPanel {
                 panel_editor_container(window, cx)
                     .id("commit-editor-container")
                     .w_full()
-                    .when(self.commit_editor_expanded, |this| this.flex_1().min_h_0())
+                    .when(self.commit_editor_layout.is_expanded(), |this| {
+                        this.flex_1().min_h_0()
+                    })
                     .border_t_1()
                     .border_color(if title_exceeds_limit {
                         cx.theme().status().warning_border
@@ -7614,7 +7678,7 @@ impl GitPanel {
                     .size(ButtonSize::Compact)
                     .disabled(!can_commit || self.modal_open)
                     .child(
-                        Label::new(title.clone())
+                        Label::new(title)
                             .size(LabelSize::Small)
                             .color(label_color)
                             .mr_0p5(),
@@ -7636,7 +7700,7 @@ impl GitPanel {
                         move |_window, cx| {
                             if can_commit {
                                 Tooltip::with_meta_in(
-                                    tooltip.clone(),
+                                    tooltip,
                                     Some(&git::Commit),
                                     format!(
                                         "git commit{}{}{}",
@@ -7648,7 +7712,7 @@ impl GitPanel {
                                     cx,
                                 )
                             } else {
-                                Tooltip::simple(tooltip.clone(), cx)
+                                Tooltip::simple(tooltip, cx)
                             }
                         }
                     }),
@@ -7676,13 +7740,13 @@ impl GitPanel {
                     .overflow_hidden()
                     .max_w(relative(0.85))
                     .child(
-                        Label::new(t!("git_ui.git_panel.amend_will_update_last_commit"))
+                        Label::new("This will update your most recent commit.")
                             .size(LabelSize::Small)
                             .truncate(),
                     ),
             )
             .child(
-                Button::new("cancel", t!("git_ui.common.cancel"))
+                Button::new("cancel", "Cancel")
                     .label_size(LabelSize::Small)
                     .layer(ElevationIndex::ModalSurface)
                     .on_click(cx.listener(|this, _, _, cx| this.set_amend_pending(false, cx))),
@@ -7758,7 +7822,7 @@ impl GitPanel {
                                     .icon_size(IconSize::Small)
                                     .tooltip(move |_window, cx| {
                                         Tooltip::with_meta(
-                                            t!("git_ui.git_panel.uncommit"),
+                                            "Uncommit",
                                             Some(&git::Uncommit),
                                             if has_unstaged {
                                                 "git reset HEAD^ --soft"
@@ -7780,7 +7844,7 @@ impl GitPanel {
                                 .icon_size(IconSize::Small)
                                 .tooltip(|_window, cx| {
                                     Tooltip::for_action(
-                                        t!("git_ui.git_panel.open_git_graph"),
+                                        "Open Git Graph",
                                         &crate::git_graph::Open,
                                         cx,
                                     )
@@ -7853,7 +7917,7 @@ impl GitPanel {
                 ElementId::Name("changes-tab".into()),
                 active_tab == GitPanelTab::Changes,
                 true,
-                t!("git_ui.branch_diff.changes").into(),
+                "Changes".into(),
                 GitPanelTab::Changes,
                 ActivateChangesTab.boxed_clone(),
             ))
@@ -7866,7 +7930,7 @@ impl GitPanel {
                 ElementId::Name("history-tab".into()),
                 active_tab != GitPanelTab::Changes,
                 false,
-                t!("git_ui.git_panel.tab_history").into(),
+                "History".into(),
                 GitPanelTab::History,
                 ActivateHistoryTab.boxed_clone(),
             ))
@@ -7877,26 +7941,26 @@ impl GitPanel {
             let has_repo = self.active_repository.is_some();
             match &self.commit_history {
                 _ if !has_repo => {
-                    this.child(Self::render_history_placeholder(t!("git_ui.git_panel.no_repository_found")))
+                    this.child(Self::render_history_placeholder("No repository found"))
                 }
                 CommitHistory::Error(_) => this.child(Self::render_history_placeholder(
-                    t!("git_ui.git_panel.history_load_failed"),
+                    "Failed to load commit history",
                 )),
                 CommitHistory::Loading => {
-                    this.child(Self::render_history_placeholder(t!("git_ui.git_panel.loading_commit_history")))
+                    this.child(Self::render_history_placeholder("Loading Commit History…"))
                 }
                 CommitHistory::Loaded(entries) if entries.is_empty() => {
-                    this.child(Self::render_history_placeholder(t!("git_ui.git_panel.no_commits_yet")))
+                    this.child(Self::render_history_placeholder("No commits yet"))
                 }
                 CommitHistory::Loaded(_) => match self.render_commit_history(window, cx) {
                     Some(history) => this.child(history),
-                    None => this.child(Self::render_history_placeholder(t!("git_ui.git_panel.commits_load_failed"))),
+                    None => this.child(Self::render_history_placeholder("Failed to load commits")),
                 },
             }
         })
     }
 
-    fn render_history_placeholder(message: impl Into<SharedString>) -> impl IntoElement {
+    fn render_history_placeholder(message: &'static str) -> impl IntoElement {
         h_flex()
             .flex_1()
             .justify_center()
@@ -8262,7 +8326,7 @@ impl GitPanel {
                                             Some(data.author_email.clone()),
                                             Some(data.commit_timestamp),
                                         ),
-                                        None => (t!("git_ui.common.loading").into(), "".into(), None, None),
+                                        None => ("Loading…".into(), "".into(), None, None),
                                     };
 
                                     let formatted_time: SharedString = timestamp
@@ -8451,7 +8515,7 @@ impl GitPanel {
                                                 };
 
                                                 Tooltip::with_meta(
-                                                    t!("git_ui.common.view_commit_diff"),
+                                                    "View Commit Diff",
                                                     None,
                                                     description,
                                                     cx,
@@ -8509,8 +8573,11 @@ impl GitPanel {
     }
 
     fn render_empty_state(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = match (self.git_access, &self.active_repository) {
-            (Some(GitAccess::No), Some(repository)) => self.render_unsafe_repo_ui(repository, cx),
+        let content = match (&self.git_access, &self.active_repository) {
+            (Some(Ok(GitAccess::No)), Some(repository)) => {
+                self.render_unsafe_repo_ui(repository, cx)
+            }
+            (Some(Err(error)), Some(_)) => Self::render_repository_error_ui(error),
             (_, None) => self.render_uninitialized_ui(cx),
             (_, Some(_)) if self.is_branch_mode() => self.render_no_branch_changes_ui(cx),
             (_, Some(_)) => self.render_no_changes_ui(cx),
@@ -8530,10 +8597,10 @@ impl GitPanel {
         v_flex()
             .gap_1()
             .items_center()
-            .child(Label::new(t!("git_ui.git_panel.no_changes_to_commit")).color(Color::Muted))
+            .child(Label::new("No changes to commit").color(Color::Muted))
             .when(show_branch_diff, |this| {
                 this.child(
-                    Button::new("view_branch_diff", t!("git_ui.git_panel.view_branch_diff"))
+                    Button::new("view_branch_diff", "View Branch Diff")
                         .label_size(LabelSize::Small)
                         .style(ButtonStyle::Outlined)
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -8541,6 +8608,19 @@ impl GitPanel {
                         })),
                 )
             })
+            .into_any_element()
+    }
+
+    fn render_repository_error_ui(error: &SharedString) -> AnyElement {
+        v_flex()
+            .px_4()
+            .gap_1()
+            .child(Label::new("Failed to open the repository").color(Color::Muted))
+            .child(
+                Label::new(error.clone())
+                    .size(LabelSize::Small)
+                    .color(Color::Muted),
+            )
             .into_any_element()
     }
 
@@ -8569,7 +8649,7 @@ impl GitPanel {
                         .flex_wrap()
                         .gap_1()
                         .child(
-                            Button::new("trust_directory", t!("git_ui.git_panel.trust_directory"))
+                            Button::new("trust_directory", "Trust Directory")
                             .label_size(LabelSize::Small)
                             .layer(ElevationIndex::ModalSurface)
                             .style(ButtonStyle::Filled)
@@ -8583,7 +8663,7 @@ impl GitPanel {
                             )
                     )
                     .child(
-                        Button::new("learn_more", t!("git_ui.common.learn_more"))
+                        Button::new("learn_more", "Learn More")
                             .label_size(LabelSize::Small)
                             .style(ButtonStyle::Outlined)
                             .end_icon(Icon::new(IconName::ArrowUpRight).size(IconSize::Small).color(Color::Muted))
@@ -8604,10 +8684,10 @@ impl GitPanel {
             v_flex()
                 .gap_1()
                 .items_center()
-                .child(Label::new(t!("git_ui.git_panel.no_git_repositories")).color(Color::Muted))
+                .child(Label::new("No Git Repositories").color(Color::Muted))
                 .when(has_directory_worktree, |this| {
                     this.child(
-                        Button::new("initialize_repository", t!("git_ui.git_panel.initialize_repository"))
+                        Button::new("initialize_repository", "Initialize Repository")
                             .label_size(LabelSize::Small)
                             .style(ButtonStyle::Outlined)
                             .tooltip(Tooltip::for_action_title_in(
@@ -8626,7 +8706,7 @@ impl GitPanel {
         } else if worktree_count == 0 {
             let focus_handle = self.focus_handle.clone();
             ProjectEmptyState::new(
-                t!("git_ui.git_panel.git_panel"),
+                "Git Panel",
                 focus_handle.clone(),
                 KeyBinding::for_action_in(&workspace::Open::default(), &focus_handle, cx),
             )
@@ -8951,17 +9031,17 @@ impl GitPanel {
                             .ok();
                     });
                 let tooltip_label = if all_conflicts_resolved {
-                    Some(t!("git_ui.git_panel.all_conflicts_resolved"))
+                    Some("All conflicts marked as resolved")
                 } else {
                     match stage_intent {
-                        StageIntent::Stage => Some(t!("git_ui.common.stage_all")),
-                        StageIntent::Unstage => Some(t!("git_ui.common.unstage_all")),
+                        StageIntent::Stage => Some("Stage All"),
+                        StageIntent::Unstage => Some("Unstage All"),
                         StageIntent::Toggle => None,
                     }
                 };
                 if let Some(label) = tooltip_label {
                     checkbox
-                        .tooltip(move |_window, cx| Tooltip::simple(label.clone(), cx))
+                        .tooltip(move |_window, cx| Tooltip::simple(label, cx))
                         .into_any_element()
                 } else {
                     checkbox.into_any_element()
@@ -8978,9 +9058,9 @@ impl GitPanel {
 
     fn render_empty_section(&self, section: Section) -> AnyElement {
         let message = match section {
-            Section::Staged => t!("git_ui.git_panel.no_staged_changes_yet"),
-            Section::Unstaged => t!("git_ui.git_panel.no_unstaged_changes"),
-            _ => t!("git_ui.common.no_changes"),
+            Section::Staged => "No staged changes yet",
+            Section::Unstaged => "No unstaged changes",
+            _ => "No changes",
         };
         h_flex()
             .h(self.list_item_height())
@@ -9025,51 +9105,29 @@ impl GitPanel {
         // being affected.
         // As such, we need to ensure we show the correct label, depending on
         // the actual `file_count`.
-        let file_label = if file_count == 1 { t!("git_ui.git_panel.file") } else { t!("git_ui.git_panel.files") };
+        let file_label = if file_count == 1 { "File" } else { "Files" };
 
-        let stage_title: String = match (target_kind, will_unstage) {
-            (SelectionTargetKind::Directory, true) => {
-                t!("git_ui.git_panel.unstage_folder").to_string()
-            }
-            (SelectionTargetKind::Directory, false) => {
-                t!("git_ui.git_panel.stage_folder").to_string()
-            }
-            (SelectionTargetKind::File, true) => {
-                t!("git_ui.git_panel.unstage_file").to_string()
-            }
-            (SelectionTargetKind::File, false) => {
-                t!("git_ui.git_panel.stage_file").to_string()
-            }
-            (SelectionTargetKind::Multiple, true) => {
-                format!("Unstage {file_count} {file_label}")
-            }
-            (SelectionTargetKind::Multiple, false) => format!("Stage {file_count} {file_label}"),
+        let stage_title = match (target_kind, will_unstage) {
+            (SelectionTargetKind::Directory, true) => "Unstage Folder",
+            (SelectionTargetKind::Directory, false) => "Stage Folder",
+            (SelectionTargetKind::File, true) => "Unstage File",
+            (SelectionTargetKind::File, false) => "Stage File",
+            (SelectionTargetKind::Multiple, true) => &format!("Unstage {file_count} {file_label}"),
+            (SelectionTargetKind::Multiple, false) => &format!("Stage {file_count} {file_label}"),
         };
 
-        let restore_title: String = match (target_kind, all_trashed, all_deleted) {
-            (SelectionTargetKind::Directory, true, _) => {
-                t!("git_ui.git_panel.trash_folder").to_string()
-            }
-            (SelectionTargetKind::Directory, false, _) => {
-                t!("git_ui.git_panel.discard_changes").to_string()
-            }
-            (SelectionTargetKind::File, true, _) => {
-                t!("git_ui.git_panel.trash_file").to_string()
-            }
-            (SelectionTargetKind::File, _, true) => {
-                t!("git_ui.git_panel.restore_file").to_string()
-            }
-            (SelectionTargetKind::File, _, _) => {
-                t!("git_ui.git_panel.discard_changes").to_string()
-            }
-            (SelectionTargetKind::Multiple, true, _) => {
-                format!("Trash {file_count} {file_label}")
-            }
+        let restore_title = match (target_kind, all_trashed, all_deleted) {
+            (SelectionTargetKind::Directory, true, _) => "Trash Folder",
+            (SelectionTargetKind::Directory, false, _) => "Discard Changes",
+            (SelectionTargetKind::File, true, _) => "Trash File",
+            (SelectionTargetKind::File, _, true) => "Restore File",
+            (SelectionTargetKind::File, _, _) => "Discard Changes",
+            (SelectionTargetKind::Multiple, true, _) => &format!("Trash {file_count} {file_label}"),
             (SelectionTargetKind::Multiple, _, true) => {
-                format!("Restore {file_count} {file_label}")
+                &format!("Restore {file_count} {file_label}")
             }
             (SelectionTargetKind::Multiple, _, _) => {
-                format!("Discard Changes to {file_count} {file_label}")
+                &format!("Discard Changes to {file_count} {file_label}")
             }
         };
         let is_bulk = matches!(target_kind, SelectionTargetKind::Multiple);
@@ -9092,18 +9150,18 @@ impl GitPanel {
                 .action_disabled_when(
                     !all_created,
                     if is_bulk && plural {
-                        t!("git_ui.git_panel.add_files_to_gitignore")
+                        "Add Files to .gitignore"
                     } else {
-                        t!("git_ui.git_panel.add_to_gitignore")
+                        "Add to .gitignore"
                     },
                     git::AddToGitignore.boxed_clone(),
                 )
                 .action_disabled_when(
                     !all_created,
                     if is_bulk && plural {
-                        t!("git_ui.git_panel.add_files_to_git_info_exclude")
+                        "Add Files to .git/info/exclude"
                     } else {
-                        t!("git_ui.git_panel.add_to_git_info_exclude")
+                        "Add to .git/info/exclude"
                     },
                     git::AddToGitInfoExclude.boxed_clone(),
                 )
@@ -9508,7 +9566,7 @@ impl GitPanel {
                                 })
                                 .tooltip(move |_window, cx| {
                                     if resolved_conflict {
-                                        Tooltip::simple(t!("git_ui.git_panel.conflict_resolved"), cx)
+                                        Tooltip::simple("Conflict marked as resolved", cx)
                                     } else {
                                         let action = stage_intent.label(|| stage_status);
                                         Tooltip::for_action(action, &ToggleStaged, cx)
@@ -9719,7 +9777,7 @@ impl GitPanel {
                                 })
                                 .tooltip(move |_window, cx| {
                                     if resolved_conflict {
-                                        Tooltip::simple(t!("git_ui.git_panel.conflicts_resolved"), cx)
+                                        Tooltip::simple("Conflicts marked as resolved", cx)
                                     } else {
                                         let action = stage_intent.label(|| stage_status);
                                         Tooltip::simple(format!("{action} Folder"), cx)
@@ -9808,7 +9866,7 @@ impl GitPanel {
         };
         repo.update(cx, |repo, cx| {
             let rx = repo.load_commit_template_text();
-            cx.spawn(async move |_, _| rx.await?)
+            cx.background_spawn(async move { rx.await.unwrap_or(Ok(None)) })
         })
     }
 
@@ -9962,49 +10020,96 @@ impl GitPanel {
     }
 }
 
-struct GenerateCommitMessageConfigurationTooltip;
+enum GenerateCommitMessageConfigurationTooltip {
+    ConfigureProvider,
+    SavedModelUnavailable,
+}
+
+impl GenerateCommitMessageConfigurationTooltip {
+    fn new(cx: &App) -> Self {
+        let registry = LanguageModelRegistry::read_global(cx);
+        if registry.commit_message_model(cx).is_some() {
+            return Self::ConfigureProvider;
+        }
+        let Some(agent) = SettingsStore::global(cx)
+            .raw_user_settings()
+            .and_then(|settings| settings.content.agent.as_ref())
+        else {
+            return Self::ConfigureProvider;
+        };
+
+        let mut saved_model_unavailable = false;
+        for selection in [
+            agent.commit_message_model.as_ref(),
+            agent.default_model.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let provider_id =
+                language_model::LanguageModelProviderId(selection.provider.0.clone().into());
+            let Some(provider) = registry.provider(&provider_id) else {
+                return Self::ConfigureProvider;
+            };
+            if !provider.is_authenticated(cx) {
+                return Self::ConfigureProvider;
+            }
+            saved_model_unavailable |= !provider
+                .provided_models(cx)
+                .iter()
+                .any(|model| model.id().0.as_ref() == selection.model.as_str());
+        }
+
+        if saved_model_unavailable {
+            Self::SavedModelUnavailable
+        } else {
+            Self::ConfigureProvider
+        }
+    }
+}
 
 impl Render for GenerateCommitMessageConfigurationTooltip {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        ui::tooltip_container(cx, |container, _cx| {
-            container
-                .gap_1p5()
-                .child(Label::new(
-                    t!("git_ui.git_panel.configure_llm_provider_hint"),
-                ))
-                .child(
-                    h_flex()
-                        .gap_1()
-                        .child(
-                            Button::new("configure-commit-message-provider", t!("git_ui.git_panel.configure_provider"))
-                                .style(ButtonStyle::Filled)
-                                .layer(ElevationIndex::ModalSurface)
-                                .label_size(LabelSize::Small)
-                                .on_click(|_, window, cx| {
-                                    window.dispatch_action(
-                                        zed_actions::OpenSettingsAt {
-                                            path: "llm_providers".to_string(),
-                                            target: None,
-                                        }
-                                        .boxed_clone(),
-                                        cx,
-                                    );
-                                }),
-                        )
-                        .child(
-                            Button::new("llm-provider-docs", t!("git_ui.git_panel.see_docs"))
-                                .style(ButtonStyle::OutlinedGhost)
-                                .end_icon(
-                                    Icon::new(IconName::ArrowUpRight)
-                                        .color(Color::Muted)
-                                        .size(IconSize::Small),
-                                )
-                                .label_size(LabelSize::Small)
-                                .on_click(move |_, _, cx| {
-                                    cx.open_url(&zed_urls::llm_provider_docs(cx))
-                                }),
-                        ),
-                )
+        let description = match self {
+            Self::ConfigureProvider => "Configure an LLM provider to generate commit messages.",
+            Self::SavedModelUnavailable => {
+                "Your saved model is unavailable. Choose another model in the Agent panel."
+            }
+        };
+        ui::tooltip_container(cx, move |container, _cx| {
+            container.gap_1p5().child(Label::new(description)).child(
+                h_flex()
+                    .gap_1()
+                    .child(
+                        Button::new("configure-commit-message-provider", "Configure Provider")
+                            .style(ButtonStyle::Filled)
+                            .layer(ElevationIndex::ModalSurface)
+                            .label_size(LabelSize::Small)
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(
+                                    zed_actions::OpenSettingsAt {
+                                        path: "llm_providers".to_string(),
+                                        target: None,
+                                    }
+                                    .boxed_clone(),
+                                    cx,
+                                );
+                            }),
+                    )
+                    .child(
+                        Button::new("llm-provider-docs", "See Docs")
+                            .style(ButtonStyle::OutlinedGhost)
+                            .end_icon(
+                                Icon::new(IconName::ArrowUpRight)
+                                    .color(Color::Muted)
+                                    .size(IconSize::Small),
+                            )
+                            .label_size(LabelSize::Small)
+                            .on_click(move |_, _, cx| {
+                                cx.open_url(&zed_urls::llm_provider_docs(cx))
+                            }),
+                    ),
+            )
         })
     }
 }
@@ -10143,13 +10248,11 @@ impl Render for GitPanel {
             .child(
                 v_flex()
                     .size_full()
-                    .when(!self.commit_editor_expanded, |this| {
-                        this.child(self.render_tab_bar(cx))
-                    })
+                    .child(self.render_tab_bar(cx))
                     .map(|this| match self.active_tab {
                         GitPanelTab::Changes => this
                             .children(self.render_changes_header(window, cx))
-                            .when(!self.commit_editor_expanded, |this| {
+                            .when(!self.commit_editor_layout.is_expanded(), |this| {
                                 this.map(|this| {
                                     if let Some(repo) = self.active_repository.clone()
                                         && has_entries
@@ -10225,9 +10328,14 @@ impl editor::Addon for GitPanelAddon {
 
 impl Panel for GitPanel {
     fn activation_focus_handle(&self, cx: &App) -> FocusHandle {
+        let focus_commit_editor = match self.commit_editor_layout {
+            CommitEditorLayout::Collapsed => false,
+            CommitEditorLayout::Expanded => true,
+            CommitEditorLayout::Embedded => self.entries.is_empty(),
+        };
         if self.active_tab == GitPanelTab::Changes
-            && !self.commit_editor_collapsed
-            && (self.entries.is_empty() || self.commit_editor_expanded)
+            && self.active_repository.is_some()
+            && focus_commit_editor
         {
             self.commit_editor.focus_handle(cx)
         } else {
@@ -10486,7 +10594,7 @@ impl RenderOnce for PanelRepoFooter {
                     if single_repo {
                         cx.new(|_| Empty).into()
                     } else {
-                        Tooltip::simple(t!("git_ui.git_panel.switch_active_repository"), cx)
+                        Tooltip::simple("Switch Active Repository", cx)
                     }
                 },
             )
@@ -10846,6 +10954,78 @@ mod tests {
             language_model::init(cx);
             editor::init(cx);
             crate::init(cx);
+        });
+    }
+
+    #[gpui::test]
+    fn test_commit_generation_hint_distinguishes_unavailable_saved_model(cx: &mut TestAppContext) {
+        use language_model::{
+            ZED_CLOUD_PROVIDER_ID, ZED_CLOUD_PROVIDER_NAME,
+            fake_provider::FakeLanguageModelProvider,
+        };
+
+        init_test(cx);
+        cx.update(|cx| {
+            assert!(matches!(
+                GenerateCommitMessageConfigurationTooltip::new(cx),
+                GenerateCommitMessageConfigurationTooltip::ConfigureProvider,
+            ));
+            SettingsStore::update_global(cx, |store, cx| {
+                store.set_user_settings(
+                    r#"{"agent":{"default_model":{"provider":"zed.dev","model":"claude-opus-4-6"}}}"#,
+                    cx,
+                ).unwrap();
+            });
+            assert!(matches!(
+                GenerateCommitMessageConfigurationTooltip::new(cx),
+                GenerateCommitMessageConfigurationTooltip::ConfigureProvider,
+            ), "a missing provider still needs provider setup");
+
+            let provider = Arc::new(FakeLanguageModelProvider::new(
+                ZED_CLOUD_PROVIDER_ID, ZED_CLOUD_PROVIDER_NAME,
+            ));
+            LanguageModelRegistry::global(cx).update(cx, |registry, cx| {
+                registry.register_provider(provider, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.update(|cx| {
+            assert!(LanguageModelRegistry::read_global(cx).commit_message_model(cx).is_none());
+            assert!(matches!(
+                GenerateCommitMessageConfigurationTooltip::new(cx),
+                GenerateCommitMessageConfigurationTooltip::SavedModelUnavailable,
+            ), "an authenticated provider with a removed saved model needs model recovery, not setup");
+
+            SettingsStore::update_global(cx, |store, cx| {
+                store.set_user_settings(
+                    r#"{"agent":{"commit_message_model":{"provider":"zed.dev","model":"claude-opus-4-6"}}}"#,
+                    cx,
+                ).unwrap();
+            });
+            assert!(matches!(
+                GenerateCommitMessageConfigurationTooltip::new(cx),
+                GenerateCommitMessageConfigurationTooltip::SavedModelUnavailable,
+            ));
+
+            LanguageModelRegistry::global(cx).update(cx, |registry, cx| {
+                let available = registry.provider(&ZED_CLOUD_PROVIDER_ID).unwrap().default_model(cx);
+                registry.set_commit_message_model(available, cx);
+            });
+            assert!(matches!(
+                GenerateCommitMessageConfigurationTooltip::new(cx),
+                GenerateCommitMessageConfigurationTooltip::ConfigureProvider,
+            ), "a working background fallback must not be described as unavailable");
+            LanguageModelRegistry::global(cx).update(cx, |registry, cx| {
+                registry.set_commit_message_model(None, cx);
+            });
+
+            SettingsStore::update_global(cx, |store, cx| {
+                store.set_user_settings("{}", cx).unwrap();
+            });
+            assert!(matches!(
+                GenerateCommitMessageConfigurationTooltip::new(cx),
+                GenerateCommitMessageConfigurationTooltip::ConfigureProvider,
+            ), "without a saved selection the normal setup hint must remain");
         });
     }
 
@@ -12959,6 +13139,192 @@ mod tests {
             let staged_staging = staging_for(panel, &repo_path("src/staged.rs"));
             assert_eq!(partial_staging, StageStatus::Unstaged);
             assert_eq!(staged_staging, StageStatus::Unstaged);
+        });
+    }
+
+    #[gpui::test]
+    async fn test_open_file_diff_reuses_staged_and_unstaged_tabs(cx: &mut TestAppContext) {
+        use workspace::Item as _;
+
+        init_test(cx);
+        cx.update(|cx| {
+            SettingsStore::update_global(cx, |store, cx| {
+                store.update_user_settings(cx, |settings| {
+                    settings.git_panel.get_or_insert_default().group_by =
+                        Some(GitPanelGroupBy::Staging);
+                })
+            });
+        });
+
+        let (fs, project, workspace, panel, mut cx) = setup_git_panel_with_changes(
+            cx,
+            json!({
+                ".git": {},
+                "partial.rs": "worktree content\n",
+            }),
+            &[],
+        )
+        .await;
+        fs.set_status_for_repo(
+            path!("/project/.git").as_ref(),
+            &[(
+                "partial.rs",
+                TrackedStatus {
+                    index_status: StatusCode::Modified,
+                    worktree_status: StatusCode::Modified,
+                }
+                .into(),
+            )],
+        );
+        fs.with_git_state(path!("/project/.git").as_ref(), true, |state| {
+            state
+                .head_contents
+                .insert(repo_path("partial.rs"), "head content\n".into());
+            state
+                .index_contents
+                .insert(repo_path("partial.rs"), "index content\n".into());
+        })
+        .expect("fake repository should exist");
+        settle_git_panel(&project, &panel, &mut cx).await;
+        workspace.update_in(&mut cx, |workspace, window, cx| {
+            workspace.add_panel(panel.clone(), window, cx);
+        });
+
+        let mut opened_views = HashMap::default();
+        for (section, title) in [
+            (Section::Staged, "partial.rs (Staged)"),
+            (Section::Unstaged, "partial.rs (Unstaged)"),
+            (Section::Staged, "partial.rs (Staged)"),
+            (Section::Unstaged, "partial.rs (Unstaged)"),
+        ] {
+            panel.update_in(&mut cx, |panel, window, cx| {
+                panel.selected_entry =
+                    panel.entry_by_path_in_section(&repo_path("partial.rs"), section);
+                panel.open_diff(&menu::Confirm, window, cx);
+            });
+            cx.run_until_parked();
+            cx.dispatch_action(git::OpenFileDiff);
+            cx.run_until_parked();
+
+            let view = workspace.read_with(&cx, |workspace, cx| {
+                workspace
+                    .active_item_as::<SoloDiffView>(cx)
+                    .expect("OpenFileDiff should activate a solo diff")
+            });
+            view.read_with(&cx, |view, cx| {
+                assert_eq!(view.tab_content_text(0, cx), title);
+            });
+            if let Some(existing) = opened_views.get(title) {
+                assert_eq!(&view, existing);
+            } else {
+                opened_views.insert(title, view);
+            }
+            workspace.read_with(&cx, |workspace, cx| {
+                assert_eq!(
+                    workspace.items_of_type::<SoloDiffView>(cx).count(),
+                    opened_views.len()
+                );
+            });
+        }
+        assert_eq!(opened_views.len(), 2);
+
+        for (title, view) in &opened_views {
+            workspace.update_in(&mut cx, |workspace, window, cx| {
+                workspace.activate_item(view, true, true, window, cx);
+            });
+            cx.run_until_parked();
+            workspace.read_with(&cx, |workspace, cx| {
+                assert_eq!(
+                    workspace.active_item_as::<SoloDiffView>(cx).as_ref(),
+                    Some(view)
+                );
+                assert_eq!(view.read(cx).tab_content_text(0, cx), *title);
+                assert_eq!(workspace.items_of_type::<SoloDiffView>(cx).count(), 2);
+            });
+
+            // With a solo diff tab active, OpenFileDiff must keep reusing that
+            // tab even when the panel selection points at the other section.
+            cx.dispatch_action(git::OpenFileDiff);
+            cx.run_until_parked();
+            workspace.read_with(&cx, |workspace, cx| {
+                assert_eq!(
+                    workspace.active_item_as::<SoloDiffView>(cx).as_ref(),
+                    Some(view)
+                );
+                assert_eq!(workspace.items_of_type::<SoloDiffView>(cx).count(), 2);
+            });
+        }
+
+        let diff_views = workspace.read_with(&cx, |workspace, cx| {
+            let staged_diff = workspace
+                .item_of_type::<StagedDiff>(cx)
+                .expect("StagedDiff should exist");
+            let unstaged_diff = workspace
+                .item_of_type::<UnstagedDiff>(cx)
+                .expect("UnstagedDiff should exist");
+            [
+                (
+                    Box::new(staged_diff) as Box<dyn workspace::ItemHandle>,
+                    Section::Unstaged,
+                    "partial.rs (Staged)",
+                ),
+                (
+                    Box::new(unstaged_diff) as Box<dyn workspace::ItemHandle>,
+                    Section::Staged,
+                    "partial.rs (Unstaged)",
+                ),
+            ]
+        });
+        for (diff_view, panel_section, title) in diff_views {
+            panel.update_in(&mut cx, |panel, _window, cx| {
+                let selected_index = panel
+                    .entry_by_path_in_section(&repo_path("partial.rs"), panel_section)
+                    .expect("partial.rs should exist in both sections");
+                panel.clear_marks_and_select(selected_index, cx);
+            });
+            workspace.update_in(&mut cx, |workspace, window, cx| {
+                assert!(workspace.activate_item(diff_view.as_ref(), true, true, window, cx));
+            });
+            cx.run_until_parked();
+            panel.read_with(&cx, |panel, _| {
+                assert_eq!(
+                    panel
+                        .selected_entry
+                        .and_then(|index| panel.section_for_entry_index(index)),
+                    Some(panel_section)
+                );
+            });
+
+            cx.dispatch_action(git::OpenFileDiff);
+            cx.run_until_parked();
+            workspace.read_with(&cx, |workspace, cx| {
+                assert_eq!(
+                    workspace.active_item_as::<SoloDiffView>(cx).as_ref(),
+                    opened_views.get(title),
+                    "OpenFileDiff should preserve the active diff's base: {title}"
+                );
+                assert_eq!(workspace.items_of_type::<SoloDiffView>(cx).count(), 2);
+            });
+        }
+
+        workspace.update_in(&mut cx, |workspace, window, cx| {
+            ProjectDiff::deploy_at(workspace, None, window, cx);
+        });
+        cx.run_until_parked();
+        panel.update_in(&mut cx, |panel, _window, cx| {
+            let selected_index = panel
+                .entry_by_path_in_section(&repo_path("partial.rs"), Section::Staged)
+                .expect("partial.rs should have staged changes");
+            panel.clear_marks_and_select(selected_index, cx);
+        });
+        cx.dispatch_action(git::OpenFileDiff);
+        cx.run_until_parked();
+        workspace.read_with(&cx, |workspace, cx| {
+            let view = workspace
+                .active_item_as::<SoloDiffView>(cx)
+                .expect("OpenFileDiff should activate a solo diff");
+            assert_eq!(view.read(cx).tab_content_text(0, cx), "partial.rs");
+            assert_eq!(workspace.items_of_type::<SoloDiffView>(cx).count(), 3);
         });
     }
 
@@ -15615,21 +15981,21 @@ mod tests {
         let panel = workspace.update_in(cx, GitPanel::new);
 
         panel.update_in(cx, |panel, window, cx| {
-            assert!(!panel.commit_editor_expanded);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Embedded);
             assert!(matches!(
                 panel.commit_editor.read(cx).mode().clone(),
                 EditorMode::AutoHeight { .. }
             ));
 
             panel.toggle_fill_commit_editor(&ToggleFillCommitEditor, window, cx);
-            assert!(panel.commit_editor_expanded);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Expanded);
             assert!(matches!(
                 panel.commit_editor.read(cx).mode().clone(),
                 EditorMode::Full { .. }
             ));
 
             panel.toggle_fill_commit_editor(&ToggleFillCommitEditor, window, cx);
-            assert!(!panel.commit_editor_expanded);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Embedded);
             assert!(matches!(
                 panel.commit_editor.read(cx).mode().clone(),
                 EditorMode::AutoHeight { .. }
@@ -15659,25 +16025,75 @@ mod tests {
         let panel = workspace.update_in(cx, GitPanel::new);
 
         panel.update_in(cx, |panel, window, cx| {
-            assert!(!panel.commit_editor_collapsed);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Embedded);
 
             panel.toggle_commit_editor(&ToggleCommitEditor, window, cx);
-            assert!(panel.commit_editor_collapsed);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Collapsed);
 
             panel.toggle_commit_editor(&ToggleCommitEditor, window, cx);
-            assert!(!panel.commit_editor_collapsed);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Embedded);
 
             panel.toggle_fill_commit_editor(&ToggleFillCommitEditor, window, cx);
-            assert!(panel.commit_editor_expanded);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Expanded);
 
-            // Collapsing has to undo the fill, the two states can't both hold.
             panel.toggle_commit_editor(&ToggleCommitEditor, window, cx);
-            assert!(panel.commit_editor_collapsed);
-            assert!(!panel.commit_editor_expanded);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Collapsed);
             assert!(matches!(
                 panel.commit_editor.read(cx).mode().clone(),
                 EditorMode::AutoHeight { .. }
             ));
+
+            panel.toggle_fill_commit_editor(&ToggleFillCommitEditor, window, cx);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Expanded);
+            assert!(matches!(
+                panel.commit_editor.read(cx).mode().clone(),
+                EditorMode::Full { .. }
+            ));
+        });
+    }
+
+    #[gpui::test]
+    async fn test_toggle_fill_commit_editor_from_collapsed_persists_visibility(
+        cx: &mut TestAppContext,
+    ) {
+        init_test(cx);
+        let fs = FakeFs::new(cx.background_executor.clone());
+        fs.insert_tree(
+            "/root",
+            json!({ "project": { ".git": {}, "src": { "main.rs": "fn main() {}" } } }),
+        )
+        .await;
+
+        let project = Project::test(fs.clone(), [Path::new(path!("/root/project"))], cx).await;
+        let window_handle =
+            cx.add_window(|window, cx| MultiWorkspace::test_new(project.clone(), window, cx));
+        let workspace = window_handle
+            .read_with(cx, |mw, _| mw.workspace().clone())
+            .unwrap();
+        workspace.update(cx, |workspace, _cx| {
+            workspace.set_random_database_id();
+        });
+        let cx = &mut VisualTestContext::from_window(window_handle.into(), cx);
+        cx.executor().run_until_parked();
+
+        let panel = workspace.update_in(cx, GitPanel::new);
+
+        panel.update_in(cx, |panel, window, cx| {
+            panel.toggle_commit_editor(&ToggleCommitEditor, window, cx);
+            panel.toggle_fill_commit_editor(&ToggleFillCommitEditor, window, cx);
+            panel.focus_editor(&FocusEditor, window, cx);
+        });
+        cx.executor().advance_clock(SERIALIZATION_THROTTLE_TIME);
+        cx.run_until_parked();
+
+        let async_cx = cx.update(|window, cx| window.to_async(cx));
+        let restored_panel = GitPanel::load(workspace.downgrade(), async_cx)
+            .await
+            .expect("panel load should succeed");
+        cx.run_until_parked();
+
+        restored_panel.read_with(cx, |panel, _| {
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Embedded);
         });
     }
 
@@ -15704,7 +16120,7 @@ mod tests {
         // `git_panel::ToggleFocus` to focus on the panel itself.
         panel.update_in(&mut cx, |panel, _window, cx| {
             assert!(!panel.entries.is_empty());
-            assert!(!panel.commit_editor_expanded);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Embedded);
             assert_eq!(panel.focus_handle(cx), panel.focus_handle.clone());
         });
 
@@ -15713,13 +16129,39 @@ mod tests {
         // expanded.
         panel.update_in(&mut cx, |panel, window, cx| {
             panel.toggle_fill_commit_editor(&ToggleFillCommitEditor, window, cx);
-            assert!(panel.commit_editor_expanded);
+            assert_eq!(panel.commit_editor_layout, CommitEditorLayout::Expanded);
         });
 
         cx.dispatch_action(super::ToggleFocus);
         panel.update_in(&mut cx, |panel, window, cx| {
             assert!(panel.commit_editor.focus_handle(cx).is_focused(window));
         });
+    }
+
+    #[gpui::test]
+    async fn test_toggle_without_repository(cx: &mut TestAppContext) {
+        init_test(cx);
+
+        let (_, _project, workspace, panel, mut cx) =
+            setup_git_panel_with_changes(cx, json!({ "file": "" }), &[]).await;
+        workspace.update_in(&mut cx, |workspace, window, cx| {
+            workspace.add_panel(panel.clone(), window, cx);
+        });
+
+        cx.dispatch_action(super::Toggle);
+        cx.run_until_parked();
+        panel.update_in(&mut cx, |panel, window, cx| {
+            assert!(panel.active_repository.is_none());
+            assert!(panel.focus_handle.is_focused(window));
+            panel.focus_editor(&FocusEditor, window, cx);
+            assert!(panel.focus_handle.is_focused(window));
+        });
+        let right_dock = workspace.read_with(&cx, |workspace, _| workspace.right_dock().clone());
+        assert!(right_dock.read_with(&cx, |dock, _| dock.is_open()));
+
+        cx.dispatch_action(super::Toggle);
+        cx.run_until_parked();
+        assert!(!right_dock.read_with(&cx, |dock, _| dock.is_open()));
     }
 
     #[gpui::test]
@@ -17456,7 +17898,7 @@ mod tests {
         });
 
         assert!(cx.has_pending_prompt(), "bulk revert should prompt once");
-        cx.simulate_prompt_answer(t!("git_ui.common.cancel"));
+        cx.simulate_prompt_answer("Cancel");
         cx.executor().run_until_parked();
 
         assert!(fs.is_file(path!("/project/a.txt").as_ref()).await);
@@ -17524,7 +17966,7 @@ mod tests {
         });
 
         assert!(cx.has_pending_prompt());
-        cx.simulate_prompt_answer(t!("git_ui.git_panel.trash"));
+        cx.simulate_prompt_answer("Trash");
         cx.executor().run_until_parked();
 
         assert!(
@@ -17553,7 +17995,7 @@ mod tests {
             panel.clean_all(&TrashUntrackedFiles, window, cx);
         });
         assert!(cx.has_pending_prompt());
-        cx.simulate_prompt_answer(t!("git_ui.git_panel.trash"));
+        cx.simulate_prompt_answer("Trash");
         cx.executor().run_until_parked();
 
         assert!(!fs.is_file(path!("/project/untracked.txt").as_ref()).await);
@@ -18671,5 +19113,75 @@ mod tests {
         });
         settle_branch_mode(cx);
         assert!(base_picker_open(&test.workspace, cx));
+    }
+
+    #[gpui::test]
+    async fn test_repository_open_error_is_not_reported_as_unsafe_repository(
+        cx: &mut TestAppContext,
+    ) {
+        init_test(cx);
+        let (_, _, _, panel, cx) = setup_git_panel_with_changes(
+            cx,
+            json!({
+                ".git": "gitdir: ./missing\n",
+                "file.txt": "content",
+            }),
+            &[],
+        )
+        .await;
+        cx.run_until_parked();
+
+        panel.read_with(&cx, |panel, _| {
+            assert_eq!(
+                panel.git_access,
+                Some(Err(SharedString::from(format!(
+                    "opening repository at {:?}: pointed-to git dir {:?} not found",
+                    Path::new(path!("/project/.git")),
+                    Path::new(path!("/project/missing")),
+                )))),
+            );
+        });
+    }
+
+    #[gpui::test]
+    async fn test_dubious_ownership_and_failed_trust_directory(cx: &mut TestAppContext) {
+        init_test(cx);
+        let (fs, _, _, panel, mut cx) = setup_git_panel_with_changes(
+            cx,
+            json!({
+                ".git": {},
+                "file.txt": "content",
+            }),
+            &[],
+        )
+        .await;
+        cx.run_until_parked();
+        panel.read_with(&cx, |panel, _| {
+            assert_eq!(panel.git_access, Some(Ok(GitAccess::Yes)));
+        });
+
+        fs.with_git_state(Path::new(path!("/project/.git")), false, |state| {
+            state.access = GitAccess::No;
+        })
+        .unwrap();
+        cx.update(|_, cx| GitStore::rescan_after_global_config_write(cx));
+        await_git_panel_entries(&panel, &mut cx).await;
+        cx.run_until_parked();
+        panel.read_with(&cx, |panel, _| {
+            assert_eq!(panel.git_access, Some(Ok(GitAccess::No)));
+        });
+
+        let created_toasts = Rc::new(Cell::new(0));
+        let _toast_subscription = cx.update(|_, cx| {
+            let created_toasts = created_toasts.clone();
+            cx.observe_new::<StatusToast>(move |_, _, _| {
+                created_toasts.set(created_toasts.get() + 1);
+            })
+        });
+        panel.update_in(&mut cx, |panel, window, cx| {
+            panel.add_safe_directory(window, cx)
+        });
+        cx.run_until_parked();
+        assert_eq!(created_toasts.get(), 1);
     }
 }

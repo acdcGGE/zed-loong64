@@ -7,7 +7,7 @@ use crate::agent_connection_store::AgentConnectionStore;
 use crate::thread_metadata_store::{
     ThreadId, ThreadMetadata, ThreadMetadataStore, worktree_info_from_thread_paths,
 };
-use crate::{Agent, ArchiveSelectedThread, DEFAULT_THREAD_TITLE, RemoveSelectedThread};
+use crate::{Agent, ArchiveSelectedThread, RemoveSelectedThread};
 
 use agent::ThreadStore;
 use agent_client_protocol::v2::schema as acp;
@@ -46,7 +46,6 @@ use workspace::{
 
 use zed_actions::agents_sidebar::FocusSidebarFilter;
 use zed_actions::editor::{MoveDown, MoveUp};
-use zed_i18n::t;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum ThreadFilter {
@@ -92,15 +91,14 @@ impl TimeBucket {
         TimeBucket::Older
     }
 
-    fn label(&self) -> String {
+    fn label(&self) -> &'static str {
         match self {
-            TimeBucket::Today => t!("agent_ui.threads_archive_view.today"),
-            TimeBucket::Yesterday => t!("agent_ui.threads_archive_view.yesterday"),
-            TimeBucket::ThisWeek => t!("agent_ui.threads_archive_view.this_week"),
-            TimeBucket::PastWeek => t!("agent_ui.threads_archive_view.past_week"),
-            TimeBucket::Older => t!("agent_ui.threads_archive_view.older"),
+            TimeBucket::Today => "Today",
+            TimeBucket::Yesterday => "Yesterday",
+            TimeBucket::ThisWeek => "This Week",
+            TimeBucket::PastWeek => "Past Week",
+            TimeBucket::Older => "Older",
         }
-        .to_string()
     }
 }
 
@@ -173,11 +171,7 @@ impl ThreadsArchiveView {
 
         let filter_editor = cx.new(|cx| {
             let mut editor = Editor::single_line(window, cx);
-            editor.set_placeholder_text(
-                &t!("agent_ui.threads_archive_view.search_all_threads"),
-                window,
-                cx,
-            );
+            editor.set_placeholder_text("Search all threads…", window, cx);
             editor
         });
 
@@ -306,12 +300,8 @@ impl ThreadsArchiveView {
 
         for session in sessions {
             let highlight_positions = if !query.is_empty() {
-                let title = session
-                    .title
-                    .as_ref()
-                    .map(|t| t.as_ref())
-                    .unwrap_or(DEFAULT_THREAD_TITLE);
-                if let Some(positions) = fuzzy_match_positions(&query, title) {
+                let title = session.display_title();
+                if let Some(positions) = fuzzy_match_positions(&query, &title) {
                     positions
                 } else {
                     // If title didn't match, also try matching the project name
@@ -704,9 +694,7 @@ impl ThreadsArchiveView {
                                 .hover_background(button_hover_bg)
                                 .icon_size(IconSize::Small)
                                 .icon_color(Color::Muted)
-                                .tooltip(Tooltip::text(t!(
-                                    "agent_ui.threads_archive_view.cancel_restore"
-                                )))
+                                .tooltip(Tooltip::text("Cancel Restore"))
                                 .on_click({
                                     let thread_id = thread.thread_id;
                                     cx.listener(move |this, _, _, cx| {
@@ -728,7 +716,7 @@ impl ThreadsArchiveView {
                             .tooltip({
                                 move |_window, cx| {
                                     Tooltip::for_action_in(
-                                        t!("agent_ui.threads_archive_view.delete_thread"),
+                                        "Delete Thread",
                                         &RemoveSelectedThread,
                                         &focus_handle,
                                         cx,
@@ -767,7 +755,7 @@ impl ThreadsArchiveView {
                             .tooltip({
                                 move |_window, cx| {
                                     Tooltip::for_action_in(
-                                        t!("agent_ui.threads_archive_view.archive_thread"),
+                                        "Archive Thread",
                                         &ArchiveSelectedThread,
                                         &focus_handle,
                                         cx,
@@ -939,9 +927,7 @@ impl ThreadsArchiveView {
                 this.child(
                     IconButton::new("clear-filter", IconName::Close)
                         .icon_size(IconSize::Small)
-                        .tooltip(Tooltip::text(t!(
-                            "agent_ui.threads_archive_view.clear_search"
-                        )))
+                        .tooltip(Tooltip::text("Clear Search"))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.reset_filter_editor_text(window, cx);
                             this.update_items(cx);
@@ -982,12 +968,9 @@ impl ThreadsArchiveView {
         };
 
         let count_label = if entry_count == 1 {
-            t!("agent_ui.threads_archive_view.thread_count_single").to_string()
+            "1 thread".to_string()
         } else {
-            t!(
-                "agent_ui.threads_archive_view.thread_count",
-                count = entry_count
-            )
+            format!("{} threads", entry_count)
         };
 
         h_flex()
@@ -1009,9 +992,7 @@ impl ThreadsArchiveView {
                     .child(
                         IconButton::new("new-thread", IconName::Plus)
                             .icon_size(IconSize::Small)
-                            .tooltip(Tooltip::text(t!(
-                                "agent_ui.threads_archive_view.start_new_agent_thread"
-                            )))
+                            .tooltip(Tooltip::text("Start New Agent Thread"))
                             .on_click(cx.listener(|_this, _, _, cx| {
                                 cx.emit(ThreadsArchiveViewEvent::NewThread);
                             })),
@@ -1019,9 +1000,7 @@ impl ThreadsArchiveView {
                     .child(
                         IconButton::new("thread-import", IconName::Download)
                             .icon_size(IconSize::Small)
-                            .tooltip(Tooltip::text(t!(
-                                "agent_ui.threads_archive_view.import_threads"
-                            )))
+                            .tooltip(Tooltip::text("Import Threads"))
                             .on_click(cx.listener(|_this, _, _, cx| {
                                 cx.emit(ThreadsArchiveViewEvent::Import);
                             })),
@@ -1033,9 +1012,9 @@ impl ThreadsArchiveView {
                             .toggle_state(self.thread_filter == ThreadFilter::ArchivedOnly)
                             .tooltip(Tooltip::text(
                                 if self.thread_filter == ThreadFilter::ArchivedOnly {
-                                    t!("agent_ui.threads_archive_view.show_all_threads")
+                                    "Show All Threads"
                                 } else {
-                                    t!("agent_ui.threads_archive_view.show_only_archived")
+                                    "Show Only Archived Threads"
                                 },
                             ))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1088,9 +1067,9 @@ impl Render for ThreadsArchiveView {
 
         let content = if is_empty {
             let message = if has_query {
-                t!("agent_ui.threads_archive_view.no_threads_match")
+                "No threads match your search."
             } else {
-                t!("agent_ui.threads_archive_view.no_threads_yet")
+                "No threads yet."
             };
 
             v_flex()
@@ -1334,14 +1313,9 @@ impl PickerDelegate for ProjectPickerDelegate {
     }
 
     fn placeholder_text(&self, _window: &mut Window, _cx: &mut App) -> Arc<str> {
-        t!(
-            "agent_ui.threads_archive_view.associate_thread_with",
-            title = self
-                .thread
-                .title
-                .as_ref()
-                .map(|t| t.as_ref())
-                .unwrap_or(DEFAULT_THREAD_TITLE)
+        format!(
+            "Associate the \"{}\" thread with...",
+            self.thread.display_title()
         )
         .into()
     }
@@ -1437,9 +1411,7 @@ impl PickerDelegate for ProjectPickerDelegate {
         };
 
         if has_siblings_to_show {
-            entries.push(ProjectPickerEntry::Header(
-                t!("agent_ui.threads_archive_view.this_window").into(),
-            ));
+            entries.push(ProjectPickerEntry::Header("This Window".into()));
 
             if is_empty_query {
                 for (id, workspace) in self.workspaces.iter().enumerate() {
@@ -1466,9 +1438,7 @@ impl PickerDelegate for ProjectPickerDelegate {
         };
 
         if has_recent_to_show {
-            entries.push(ProjectPickerEntry::Header(
-                t!("agent_ui.threads_archive_view.recent_projects").into(),
-            ));
+            entries.push(ProjectPickerEntry::Header("Recent Projects".into()));
 
             if is_empty_query {
                 for (id, workspace) in self.workspaces.iter().enumerate() {
@@ -1516,9 +1486,9 @@ impl PickerDelegate for ProjectPickerDelegate {
 
     fn no_matches_text(&self, _window: &mut Window, _cx: &mut App) -> Option<SharedString> {
         let text = if self.workspaces.is_empty() {
-            t!("agent_ui.threads_archive_view.no_recent_projects")
+            "No recent projects found"
         } else {
-            t!("agent_ui.threads_archive_view.no_matches")
+            "No matches"
         };
         Some(text.into())
     }
@@ -1667,21 +1637,18 @@ impl PickerDelegate for ProjectPickerDelegate {
                 .border_t_1()
                 .border_color(cx.theme().colors().border_variant)
                 .child(
-                    Button::new(
-                        "open_local_folder",
-                        t!("agent_ui.threads_archive_view.choose_local_folders"),
-                    )
-                    .key_binding(KeyBinding::for_action_in(
-                        &workspace::Open::default(),
-                        &focus_handle,
-                        cx,
-                    ))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.delegate.open_local_folder(window, cx);
-                    })),
+                    Button::new("open_local_folder", "Choose from Local Folders")
+                        .key_binding(KeyBinding::for_action_in(
+                            &workspace::Open::default(),
+                            &focus_handle,
+                            cx,
+                        ))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.delegate.open_local_folder(window, cx);
+                        })),
                 )
                 .child(
-                    Button::new("select_project", t!("agent_ui.threads_archive_view.select"))
+                    Button::new("select_project", "Select")
                         .disabled(!has_selection)
                         .key_binding(KeyBinding::for_action_in(&menu::Confirm, &focus_handle, cx))
                         .on_click(cx.listener(move |picker, _, window, cx| {
@@ -2067,5 +2034,45 @@ mod tests {
             row_counts,
             [(51, 51), (100, 100), (100, 100), (100, 100), (100, 0)]
         );
+    }
+
+    #[gpui::test]
+    async fn test_filter_matches_displayed_title(cx: &mut gpui::TestAppContext) {
+        crate::test_support::init_test(cx);
+        cx.update(ThreadMetadataStore::init_global);
+        cx.run_until_parked();
+        let metadata = ThreadMetadata {
+            thread_id: ThreadId::new(),
+            session_id: Some(acp::SessionId::new("session")),
+            agent_id: agent::ZED_AGENT_ID.clone(),
+            title: Some("Generated".into()),
+            title_override: Some("Renamed".into()),
+            updated_at: Utc::now(),
+            created_at: None,
+            interacted_at: None,
+            worktree_paths: Default::default(),
+            remote_connection: None,
+            archived: false,
+        };
+        cx.update(|cx| {
+            ThreadMetadataStore::global(cx).update(cx, |store, cx| store.save(metadata, cx))
+        });
+        let view = cx.add_window(|window, cx| {
+            let workspace = WeakEntity::new_invalid();
+            let connections = WeakEntity::new_invalid();
+            let servers = WeakEntity::new_invalid();
+            ThreadsArchiveView::new(workspace, connections, servers, window, cx)
+        });
+
+        for (query, expected) in [("renamed", true), ("generated", false)] {
+            view.update(cx, |view, window, cx| {
+                view.filter_editor
+                    .update(cx, |editor, cx| editor.set_text(query, window, cx));
+            })
+            .unwrap();
+            cx.run_until_parked();
+            let found = view.read_with(cx, |view, _| !view.items.is_empty());
+            assert_eq!(found.unwrap(), expected, "query: {query}");
+        }
     }
 }
