@@ -179,6 +179,7 @@ path_history = "路径历史"
 git_graph_title = "Git 图"
 
 [git_ui.git_panel]
+saved_model_unavailable_hint = "你保存的模型不可用。请在智能体面板中选择其他模型。"
 branch_changes_load_failed = "无法加载分支更改"
 branch_changes_loading = "正在加载分支更改…"
 changes_mode_since = "自 {base_ref} 起"

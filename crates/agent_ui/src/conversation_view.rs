@@ -4156,7 +4156,7 @@ impl Render for ConversationView {
                         .flex_wrap()
                         .when(unconfirmed, |this| this.child(
                             div().debug_selector(|| "saved-input-outcome-unknown".into())
-                                .child(Label::new("Some messages were not confirmed. The agent may already have acted on them. Zed has not sent them again.").size(LabelSize::Small))
+                                .child(Label::new(t!("agent_ui.conversation_view.unconfirmed_saved_messages")).size(LabelSize::Small))
                         ))
                         .child(self.copy_saved_input_button(cx))
                         .when(

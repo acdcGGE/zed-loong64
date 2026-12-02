@@ -4959,7 +4959,7 @@ impl ThreadView {
                     IconButton::new("open-plan-file", IconName::ArrowUpRight)
                         .icon_size(IconSize::XSmall)
                         .shape(ui::IconButtonShape::Square)
-                        .tooltip(Tooltip::text("Open Plan File"))
+                        .tooltip(Tooltip::text(t!("agent_ui.thread_view.open_plan_file")))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.open_plan_file(path.clone(), window, cx);
                             cx.stop_propagation();
@@ -5777,11 +5777,11 @@ impl ThreadView {
         let thread = thread.downgrade();
         let trigger = ButtonLike::new("thread-only-indicator")
             .width(px(24.))
-            .aria_label("Thread-Only Mode")
+            .aria_label(t!("agent_ui.thread_view.thread_only_mode"))
             .child(Indicator::dot().color(Color::Accent));
         Some(
             PopoverMenu::new("thread-only-menu")
-                .trigger_with_tooltip(trigger, Tooltip::text("Thread-Only Mode"))
+                .trigger_with_tooltip(trigger, Tooltip::text(t!("agent_ui.thread_view.thread_only_mode")))
                 .anchor(gpui::Anchor::BottomRight)
                 .offset(gpui::point(px(0.), px(-2.)))
                 .menu(move |window, cx| {
@@ -5790,7 +5790,7 @@ impl ThreadView {
                         menu.custom_row(|_window, _cx| {
                             div()
                                 .max_w_72()
-                                .child(Label::new("Thread-Only Mode"))
+                                .child(Label::new(t!("agent_ui.thread_view.thread_only_mode")))
                                 .child(
                                     Label::new(
                                         "Changes to the model, profile and other options in \
@@ -5804,7 +5804,7 @@ impl ThreadView {
                         .when(can_reset, |menu| {
                             let thread = thread.clone();
                             menu.entry(
-                                "Reset to Defaults",
+                                t!("agent_ui.thread_view.reset_to_defaults"),
                                 Some(Box::new(ResetThreadToDefaults)),
                                 move |_window, cx| {
                                     thread
@@ -5814,7 +5814,7 @@ impl ThreadView {
                             )
                         })
                         .entry(
-                            "Save as Default",
+                            t!("agent_ui.thread_view.save_as_default"),
                             Some(Box::new(SaveThreadAsDefaults)),
                             move |_window, cx| {
                                 thread
@@ -7188,7 +7188,7 @@ impl Render for ResponseSpeedTooltip {
                                 .gap_4()
                                 .justify_between()
                                 .child(
-                                    Label::new("Cycle Response Speed")
+                                    Label::new(t!("agent_ui.thread_view.cycle_response_speed"))
                                         .when(!enabled, |label| label.color(Color::Muted)),
                                 )
                                 .child(KeyBinding::for_action_in(
@@ -11028,7 +11028,7 @@ impl ThreadView {
                                 .color(Color::Muted)
                                 .size(IconSize::Small),
                         )
-                        .child(captioned_path("Target".into(), granted_display, cx))
+                        .child(captioned_path(t!("agent_ui.thread_view.sandbox_target_path").into(), granted_display, cx))
                 } else {
                     // Not a genuine redirect: show what the user asked for (e.g.
                     // the `C:\...` path), not the internal Linux canonical.
@@ -12519,7 +12519,7 @@ impl ThreadView {
                             .size(IconSize::Small)
                             .color(Color::Muted),
                     )
-                    .tooltip(Tooltip::text("Subagent idle; outcome unknown"))
+                    .tooltip(Tooltip::text(t!("agent_ui.thread_view.subagent_idle")))
                     .into_any_element(),
                 SubagentStatus::Unknown => div()
                     .id(status_icon)

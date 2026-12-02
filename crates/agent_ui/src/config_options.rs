@@ -361,7 +361,7 @@ impl ConfigOptionsView {
 
         let format = self.config_options.description_format();
         Some(ContextMenu::build(window, cx, |mut menu, _, cx| {
-            menu = menu.header("Agent Options");
+            menu = menu.header(t!("agent_ui.config_options.agent_options"));
             for option in overflow {
                 let config_options = self.config_options.clone();
                 let agent_server = self.agent_server.clone();
@@ -440,8 +440,8 @@ impl ConfigOptionsView {
                     .icon_size(IconSize::Small)
                     .icon_color(Color::Muted)
                     .selected_style(ButtonStyle::Tinted(ui::TintColor::Accent))
-                    .aria_label("Agent Options"),
-                Tooltip::text("Agent Options"),
+                    .aria_label(t!("agent_ui.config_options.agent_options")),
+                Tooltip::text(t!("agent_ui.config_options.agent_options")),
             )
             .anchor(gpui::Anchor::BottomRight)
             .offset(gpui::point(px(0.), px(-2.)))

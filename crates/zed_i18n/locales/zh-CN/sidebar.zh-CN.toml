@@ -57,3 +57,5 @@ sidebar.import.channel_title = "发现来自其他发布渠道的对话"
 sidebar.import.channel_description = "导入来自 %{channels} 的对话,从上次中断的地方继续。"
 sidebar.import.channel_button_verbose = "导入其他渠道的对话"
 sidebar.import.channels_separator = "、"
+
+sidebar.new_thread.create_worktree_in = "在 %{workspaces} 中创建新工作树…"

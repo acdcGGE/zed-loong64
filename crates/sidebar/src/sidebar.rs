@@ -2911,10 +2911,11 @@ impl Sidebar {
                             .map_or_else(
                                 || t!("sidebar.new_thread.create_worktree_submenu").to_string(),
                                 |labels| {
-                                    format!(
-                                        "Create New Worktree in {}…",
-                                        labels.iter().map(|label| label.text()).join(" • ")
+                                    t!(
+                                        "sidebar.new_thread.create_worktree_in",
+                                        workspaces = labels.iter().map(|label| label.text()).join(" • ")
                                     )
+                                    .to_string()
                                 },
                             );
                         if !has_creation_submenu {

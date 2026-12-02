@@ -275,10 +275,14 @@ pub(crate) fn render_skills_setup_page(
         .map(|this| {
             if skills.is_empty() {
                 let message = match (&settings_window.current_file, &remote_host) {
-                    (SettingsUiFile::User, Some(remote_host)) => {
-                        format!("No global skills installed on {remote_host}.")
+                    (SettingsUiFile::User, Some(remote_host)) => t!(
+                        "settings_ui.skills_setup.no_global_skills_on_host",
+                        remote_host = remote_host
+                    )
+                    .to_string(),
+                    (SettingsUiFile::User, None) => {
+                        t!("settings_ui.skills_setup.no_global_skills").to_string()
                     }
-                    (SettingsUiFile::User, None) => "No global skills installed.".to_string(),
                     (SettingsUiFile::Project(_), _) => t!("settings_ui.skills_setup.no_project_skills").to_string(),
                     _ => t!("settings_ui.skills_setup.no_context_skills").to_string(),
                 };
@@ -362,7 +366,10 @@ fn render_skill_row(
             "project",
             t!("settings_ui.skills_setup.shared_scope_project").to_string(),
         ),
-        _ if remote_project_id.is_some() => ("global", "on the remote machine".to_string()),
+        _ if remote_project_id.is_some() => (
+            "global",
+            t!("settings_ui.skills_setup.shared_scope_global_remote").to_string(),
+        ),
         _ => ("global", "on this machine".to_string()),
     };
 

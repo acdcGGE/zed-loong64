@@ -1368,6 +1368,8 @@ saving = "保存中…"
 skill_content = "技能内容"
 
 [settings_ui.skills_setup]
+no_global_skills_on_host = "尚未在 %{remote_host} 上安装全局技能。"
+shared_scope_global_remote = "远程机器上"
 cancel = "取消"
 copy_share_link = "复制分享链接"
 create_a_skill = "创建技能"

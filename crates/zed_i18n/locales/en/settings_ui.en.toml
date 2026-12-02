@@ -1368,6 +1368,8 @@ saving = "Saving…"
 skill_content = "Skill Content"
 
 [settings_ui.skills_setup]
+no_global_skills_on_host = "No global skills installed on %{remote_host}."
+shared_scope_global_remote = "on the remote machine"
 cancel = "Cancel"
 copy_share_link = "Copy Share Link"
 create_a_skill = "Create a Skill"

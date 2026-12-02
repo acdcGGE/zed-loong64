@@ -84,6 +84,7 @@ rules_migrated_to_skills = "规则已迁移至技能。"
 view_docs = "查看文档"
 
 [agent_ui.config_options]
+agent_options = "智能体选项"
 unknown = "未知"
 select_an_option = "选择选项…"
 change_mode = "更改模式"
@@ -263,6 +264,7 @@ choose_local_folders = "从本地文件夹中选择"
 select = "选择"
 
 [agent_ui.conversation_view]
+unconfirmed_saved_messages = "部分消息未获确认。智能体可能已经处理了这些消息，Zed 没有重新发送它们。"
 loading = "正在加载…"
 upgrade_agent = "升级 %{agent}"
 failed_to_install_agent = "安装 %{agent} 失败"
@@ -345,6 +347,15 @@ keep = "保留"
 reject = "拒绝"
 
 [agent_ui.thread_view]
+cycle_response_speed = "循环切换响应速度"
+open_plan_file = "打开计划文件"
+reset_to_defaults = "恢复默认设置"
+sandbox_source_path = "来源路径"
+sandbox_target_path = "目标路径"
+save_as_default = "保存为默认"
+subagent_idle = "子智能体空闲；结果未知"
+thread_only_mode = "仅此对话模式"
+thread_only_mode_note = "在此对话中修改的模型、配置方案及其他选项不会保存为你的默认值。"
 background_work_tooltip = "智能体已完成回复，但它启动的工作仍在后台运行，例如开发服务器或定时任务。"
 copy_code = "复制代码"
 feedback_placeholder = "哪里出了问题？分享你的反馈，帮助我们改进。"

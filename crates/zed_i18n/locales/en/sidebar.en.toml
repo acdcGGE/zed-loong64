@@ -57,3 +57,5 @@ sidebar.import.channel_title = "Threads found from other channels"
 sidebar.import.channel_description = "Import threads from %{channels} to continue where you left off."
 sidebar.import.channel_button_verbose = "Import Threads from Other Channels"
 sidebar.import.channels_separator = " and "
+
+sidebar.new_thread.create_worktree_in = "Create New Worktree in %{workspaces}…"

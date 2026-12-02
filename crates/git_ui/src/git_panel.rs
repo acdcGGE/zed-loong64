@@ -10074,7 +10074,7 @@ impl Render for GenerateCommitMessageConfigurationTooltip {
         let description = match self {
             Self::ConfigureProvider => t!("git_ui.git_panel.configure_llm_provider_hint"),
             Self::SavedModelUnavailable => {
-                "Your saved model is unavailable. Choose another model in the Agent panel.".into()
+                t!("git_ui.git_panel.saved_model_unavailable_hint").into()
             }
         };
         ui::tooltip_container(cx, move |container, _cx| {

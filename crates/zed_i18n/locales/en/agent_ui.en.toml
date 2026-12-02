@@ -84,6 +84,7 @@ rules_migrated_to_skills = "Rules have been migrated to Skills."
 view_docs = "View docs"
 
 [agent_ui.config_options]
+agent_options = "Agent Options"
 unknown = "Unknown"
 select_an_option = "Select an option…"
 change_mode = "Change Mode"
@@ -263,6 +264,7 @@ choose_local_folders = "Choose from Local Folders"
 select = "Select"
 
 [agent_ui.conversation_view]
+unconfirmed_saved_messages = "Some messages were not confirmed. The agent may already have acted on them. Zed has not sent them again."
 loading = "Loading…"
 upgrade_agent = "Upgrade %{agent}"
 failed_to_install_agent = "Failed to Install %{agent}"
@@ -345,6 +347,15 @@ keep = "Keep"
 reject = "Reject"
 
 [agent_ui.thread_view]
+cycle_response_speed = "Cycle Response Speed"
+open_plan_file = "Open Plan File"
+reset_to_defaults = "Reset to Defaults"
+sandbox_source_path = "Source"
+sandbox_target_path = "Target"
+save_as_default = "Save as Default"
+subagent_idle = "Subagent idle; outcome unknown"
+thread_only_mode = "Thread-Only Mode"
+thread_only_mode_note = "Changes to the model, profile and other options in this thread aren't saved as your defaults."
 background_work_tooltip = "The agent finished responding, but work it started keeps running in the background, such as a dev server or a scheduled task."
 copy_code = "Copy Code"
 feedback_placeholder = "What went wrong? Share your feedback so we can improve."

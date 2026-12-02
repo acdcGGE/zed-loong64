@@ -179,6 +179,7 @@ path_history = "Path History"
 git_graph_title = "Git Graph"
 
 [git_ui.git_panel]
+saved_model_unavailable_hint = "Your saved model is unavailable. Choose another model in the Agent panel."
 branch_changes_load_failed = "Couldn't load branch changes"
 branch_changes_loading = "Loading branch changes…"
 changes_mode_since = "Since {base_ref}"
