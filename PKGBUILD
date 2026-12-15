@@ -7,7 +7,7 @@
 # 与 script/linux 的区别：不下载源码，直接编译当前工作树；
 # 依赖也由 makedepends/depends 声明，无需再手工装包。
 pkgname=zed
-pkgver=1.31.0
+pkgver=1.32.0
 pkgrel=1
 pkgdesc='A high-performance, multiplayer code editor from the creators of Atom and Tree-sitter'
 arch=('loong64')
