@@ -129,7 +129,7 @@ impl AgentRegistryPage {
         };
 
         registry::empty_state(
-            message,
+            message.into(),
             error,
             cx.listener(|this, _, _, cx| {
                 this.registry_store
