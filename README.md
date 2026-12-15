@@ -1,11 +1,11 @@
 > [!IMPORTANT]
 > Remove this line to confirm you've reviewed this PR before submitting.
-# Zed 汉化版 (ZH_CN)
+# Zed 汉化版 (ZH_CN) · LoongArch64
 
 [![Zed](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/zed-industries/zed/main/assets/badge/v0.json)](https://zed.dev)
-[![Release](https://img.shields.io/github/v/release/ReachForStar/zed-ZH_CN?label=release)](https://github.com/ReachForStar/zed-ZH_CN/releases/latest)
+[![Release](https://img.shields.io/github/v/release/acdcGGE/zed-loong64?label=release)](https://github.com/acdcGGE/zed-loong64/releases/latest)
 
-本仓库是 [Zed](https://github.com/zed-industries/zed) 的**简体中文汉化分支**：默认显示简体中文界面，同时跟进上游 `main` 的新功能与缺陷修复。
+本仓库是面向龙芯 **LoongArch64（loong64）** 的 Zed 分支：在 [ReachForStar/zed-ZH_CN](https://github.com/ReachForStar/zed-ZH_CN) 的简体中文汉化与上游 [zed-industries/zed](https://github.com/zed-industries/zed) `main`（1.32.0）基础上，加入 loong64 平台移植补丁，并提供 loong64 原生 deb / pacman 安装包（简体中文汉化版 + 上游原版）。
 
 Zed 是一款高性能、多人协作代码编辑器，由 [Atom](https://github.com/atom/atom) 和 [Tree-sitter](https://github.com/tree-sitter/tree-sitter) 的创建者开发。
 
@@ -23,30 +23,29 @@ Zed 是一款高性能、多人协作代码编辑器，由 [Atom](https://github
 
 ## 下载与安装
 
-本仓库提供三平台未签名安装包：[Releases 页面](https://github.com/ReachForStar/zed-ZH_CN/releases/latest)。
+本仓库的安装包发布在 [Releases 页面](https://github.com/acdcGGE/zed-loong64/releases/latest)（当前 `zed-loong64-1.32`，基于 Zed 1.32.0，仅 loong64 架构）：
 
-| 系统 | 安装包 | 安装方式 |
+| 包 | 说明 | 安装方式 |
 | --- | --- | --- |
-| Ubuntu / Debian（x86_64） | `zed-zh-cn_<版本>_amd64.deb` | `sudo apt install ./zed-zh-cn_<版本>_amd64.deb` |
-| Windows（x86_64） | `Zed-x86_64.exe` | 运行安装器 |
-| macOS（Apple Silicon） | `Zed-aarch64.dmg` | 打开镜像并拖入 `Applications` |
-| 其他 Linux（x86_64） | `zed-linux-x86_64.tar.gz` | 解压后运行 `bin/zed` |
+| `zed-zhcn_1.32.0-1_loong64.deb` | Debian / Ubuntu（loong64）· 简体中文汉化版 | `sudo apt install ./zed-zhcn_1.32.0-1_loong64.deb` |
+| `zed-zhcn-1.32.0-1-loong64.pkg.tar.zst` | Arch Linux（loong64）· 简体中文汉化版 | `sudo pacman -U zed-zhcn-1.32.0-1-loong64.pkg.tar.zst` |
+| `zed_1.32.0-1_loong64.deb` | Debian / Ubuntu（loong64）· 上游原版（无汉化） | `sudo apt install ./zed_1.32.0-1_loong64.deb` |
+| `zed-1.32.0-1-loong64.pkg.tar.zst` | Arch Linux（loong64）· 上游原版（无汉化） | `sudo pacman -U zed-1.32.0-1-loong64.pkg.tar.zst` |
 
 安装包要点：
 
-- **未签名**：Windows 可能出现 SmartScreen 提示，选择「更多信息 → 仍要运行」；macOS 首次打开可能被 Gatekeeper 拦截，右键选择「打开」，或执行 `xattr -dr com.apple.quarantine /Applications/Zed.app`。
-- **deb 依赖自动补齐**：`sudo apt install` 会解析并安装依赖，也可 `sudo dpkg -i` 后执行 `sudo apt -f install`。包名 `zed-zh-cn` 与官方 `zed` 包互斥（`Conflicts` / `Replaces`），同一系统只保留一份。
-- **与官方版区别**：仓库自带安装包同样是 Zed，但界面为简体中文；从 [zed.dev](https://zed.dev/download) 下载的是上游英文版。
-- **其他平台**：Web 版暂不可用（[跟踪讨论](https://github.com/zed-industries/zed/discussions/26195)）。
+- **未签名**：包为本地构建产物，系统可能提示未知来源。
+- **依赖**：需要 glibc ≥ 2.38 及 X11 / xkbcommon / ALSA / fontconfig / freetype 运行库（Deepin 25 龙芯 3A5000 实测通过）；`apt install` / `pacman -U` 会自动解析依赖。
+- **汉化版与原版互斥**：deb 包名为 `zed-zhcn`（原版 `zed`），pacman 包名为 `zed-zhcn`（原版 `zed`），二者 `Conflicts` / `Replaces`，同一系统只装一个。
+- **校验**：下载 `SHA256SUMS` 后在同目录执行 `sha256sum -c SHA256SUMS`。
+- **非 loong64 平台**：x86_64 / Windows / macOS 安装包请使用汉化上游的 [ReachForStar/zed-ZH_CN Releases](https://github.com/ReachForStar/zed-ZH_CN/releases/latest)。
 
 卸载：
 
 | 系统 | 卸载方式 |
 | --- | --- |
-| Ubuntu / Debian | `sudo apt remove zed-zh-cn` |
-| Windows | 设置 → 应用 → 已安装的应用 → 找到 Zed 卸载 |
-| macOS | 从 `Applications` 删除 `Zed.app` |
-| 其他 Linux | 删除解压目录 |
+| Debian / Ubuntu | `sudo apt remove zed-zhcn`（原版为 `zed`） |
+| Arch Linux | `sudo pacman -R zed-zhcn`（原版为 `zed`） |
 
 ## 汉化
 
@@ -88,25 +87,33 @@ crates/zed_i18n/locales/
 
 1. 在 `crates/zed_i18n/locales/zh-CN/` 下找到对应模块的 `.toml` 文件
 2. 补全或修正翻译 key，`en/` 与 `zh-CN/` 两侧键集合必须一致
-3. 本地校验键完整性：`python3 scripts/i18n/check-missing-keys.py`（当前 4065 键，0 问题）
-4. 提交 PR 到本仓库
+3. 本地校验键完整性：`python3 scripts/i18n/check-missing-keys.py`（当前 en / zh-CN 各 4079 键、代码静态引用 3990 键，0 问题）
+4. 汉化改动请提交 PR 至汉化上游 [ReachForStar/zed-ZH_CN](https://github.com/ReachForStar/zed-ZH_CN)
 
 批量替换流程与类型适配规则见 [汉化口径与批量替换工作流](docs/wiki/concepts/i18n-localization-workflow.md)。
 
 ## 与上游的关系
 
-本仓库与上游 `zed-industries/zed` 保持合并关系：周期性把 `upstream/main` 合并进本仓库 `main`，既得到上游的新功能与修复，也把上游新增的界面文案补成中文。合并时保留 fork 自有特性。上游仓库只用于 fetch 与合并，不向上游推送分支或开 PR。
+本仓库同时跟踪两条线：
+
+- **上游编辑器**：[zed-industries/zed](https://github.com/zed-industries/zed) `main`，当前基线 `635c316ad0`（Zed 1.32.0）
+- **汉化分支**：[ReachForStar/zed-ZH_CN](https://github.com/ReachForStar/zed-ZH_CN)（i18n 体系与 fork 特性来源）
+
+仓库分支：
+
+| 分支 | 内容 |
+| --- | --- |
+| `main` | 上游 `main` 基线镜像 |
+| `loongarch64` @ `6e94aa5b79` | 上游 1.32.0 + loong64 平台支持补丁（`ccd4bf6953`、`ddb9d90706`）+ `PKGBUILD`（`pkgver=1.32.0`），英文原版 |
+| `zh-cn-loong64` | loong64 分支 + zed-ZH_CN 汉化（默认简体中文），当前发布分支 |
 
 ### 本 fork 相比上游 Zed 的主要改动
 
-- **i18n 体系**：通过 `crates/zed_i18n` 为 70 个模块实现运行时语言切换（`ui_language`：`zh-CN` / `en`）。
-- **tabular_data_preview**：表格与 SQLite/CSV 预览的内联设置面板，挂载在上游 `TableView` 上。
-- **fs_watcher 健康检查**：`check_watch_health` + `watched_paths`，watch 丢失时自动重扫。
-- **Agent / Agent UI**：保留并强化 fork 特性，包括可恢复消息、混淆字符扫描（请求与解析后的路径同时检查）、Markdown 内联图表缓存等。
-- **CI / 发布**：精简 `run_tests.yml` + `release.yml`（三平台未签名包自动发布）；`run_tests` 改为手动触发；`check_style` 增加汉化键完整性检查（`scripts/i18n/check-missing-keys.py`）。三个平台各自输出原生安装包：Linux 为 `.deb`（另附 tar.gz），Windows 为 `.exe` 安装器，macOS 为 `.dmg`。
-- **版本号**：由发布者指定，同时写入 `crates/zed/Cargo.toml` 与 `Cargo.lock`（工具：`scripts/sync-upstream-version.py`；当前 `1.32.0`）。`release.yml` 校验版本不落后于上游最新正式 release、`Cargo.toml`/`Cargo.lock` 一致，标签与 `Cargo.toml` 不一致则拒绝发布。
-- **缺陷修复与发布节奏**：本仓库除汉化与打包等问题外，尽量修复提出的 bug（官方已修复的会通过合并进入本仓库）；有新想法也欢迎提出，可行的会尝试接入。所有改动随下一个版本的安装包一同发布。
-- **分支策略**：`main` 为稳定发布分支（当前 `v1.32.0`），功能开发在 `develop` 分支进行并 PR 合并至 `main`。
+- **loong64 平台支持补丁**：`crates/audio`、`crates/call`、`crates/crashes`、`crates/livekit_client`、`crates/sandbox_linux` 等 9 个文件（193 行）的平台适配，以及 Arch Linux `PKGBUILD`。
+- **i18n 体系**：来自 zed-ZH_CN，通过 `crates/zed_i18n` 为 70 个模块实现运行时语言切换（`ui_language`：`zh-CN` / `en`）。
+- **继承的 fork 特性**：`tabular_data_preview` 内联设置面板、`fs_watcher` 健康检查、Agent / Agent UI 增强（可恢复消息、混淆字符扫描、Markdown 内联图表缓存等）。
+- **发布方式**：loong64 安装包在 x86_64 宿主机上交叉编译（`loongarch64-unknown-linux-gnu`，链接 glibc 2.38 sysroot，避免引入 `GLIBC_2.39+` 依赖）后手工上传 GitHub Release（标签 `zed-loong64-<版本>`）；仓库内 `.github/workflows` 保持 fork 原有内容，不走 CI 自动出包。
+- **版本号**：与上游一致，当前 `1.32.0`（`crates/zed/Cargo.toml` 与 `Cargo.lock` 同步）。
 
 ## 从源码构建
 
@@ -116,48 +123,48 @@ crates/zed_i18n/locales/
 - [Linux 构建指南](./docs/src/development/linux.md)
 - [Windows 构建指南](./docs/src/development/windows.md)
 
-打包脚本与发布流程：
+loong64 构建：
 
-- Linux：`script/bundle-linux`（`zed.app` 布局 + tar.gz）、`script/bundle-linux-deb`（`.deb`）
-- Windows：`script/bundle-windows.ps1`（Inno Setup 安装器）
-- macOS：`script/bundle-mac`（`.dmg`）
+- **Arch Linux（loong64）原生构建**：仓库根目录 `PKGBUILD` 直接编译当前工作树，执行 `makepkg -f` 后得到 `zed-<版本>-<rel>-loong64.pkg.tar.zst`。
+- **x86_64 交叉编译**：
 
-发布由推送 `v*` 标签触发 `.github/workflows/release.yml`，版本号校验与产物说明见 [fork 发布流程](docs/wiki/concepts/fork-release-publishing.md)。
+```bash
+cargo build --release --locked --target loongarch64-unknown-linux-gnu -p zed -p cli
+```
+
+  需要 glibc 2.38 的目标 sysroot（Deepin 25 龙芯系统的版本）；若 sysroot 中使用更新的 glibc，二进制会带入 `GLIBC_2.39` 弱符号版本需求，在 glibc 2.38 实机上无法启动。deb / pacman 包由 `mkpkgs.sh` 从交叉编译产物生成。
 
 ## 常见问题
 
 **官方的 Zed 下载后界面仍是英文？**
-[zed.dev](https://zed.dev/download) 提供的是上游英文版；中文界面请用本仓库 [Releases](https://github.com/ReachForStar/zed-ZH_CN/releases/latest) 的安装包。
+[zed.dev](https://zed.dev/download) 提供的是上游英文版；loong64 中文界面与 loong64 原版请用本仓库 [Releases](https://github.com/acdcGGE/zed-loong64/releases/latest) 的安装包。
 
-**用 `.deb` 安装后，自动更新反复下载同一版本？**
-应用内自动更新只支持 `zed.app` 布局的原地替换，不通过 `dpkg` 写入系统目录：从 deb 包启动时，更新内容会写到 `~/.local/zed.app`，下次从桌面项启动仍是系统里的旧版本，于是每轮检查又下载一次。升级请重新安装对应版本的 `.deb`；不再需要系统副本时执行 `sudo apt remove zed-zh-cn` 清理。
+**用 `.deb` 安装后，应用内自动更新反复下载同一版本？**
+应用内自动更新只支持 `zed.app` 布局的原地替换，不通过 `dpkg` 写入系统目录：从 deb 包启动时，更新内容会写到 `~/.local/zed.app`，下次从桌面项启动仍是系统里的旧版本。升级请重新下载对应版本的 `.deb` 安装；不再需要系统副本时执行 `sudo apt remove zed-zhcn` 清理。pacman 包由包管理器更新（`ZED_UPDATE_EXPLANATION` 已说明由 pacman 接管）。
 
 **应用内「查看更新说明」是空白页？**
-汉化版版本号可能与上游正式发布线不同（本仓库当前 `1.32.0`），上游说明接口对这些版本可能返回空正文。更新说明改为优先取上游正文，为空时取本仓库 GitHub Release 的正文（即 `RELEASE_NOTES.md`），两边都取不到时给出错误提示与浏览器链接。仍空白时可直接打开 [Releases 页面](https://github.com/ReachForStar/zed-ZH_CN/releases/latest) 查看。
+汉化版版本号与上游正式发布线一致（当前 `1.32.0`），但本仓库 Release 使用 `zed-loong64-*` 标签，且应用内更新检查仍沿用汉化上游仓库的地址；更新说明为空时请直接打开 [本仓库 Releases 页面](https://github.com/acdcGGE/zed-loong64/releases/latest) 查看。
 
 **界面里仍有英文？**
-未翻译的 key 会回退为英文原文，这是增量汉化的预期行为。请用 [翻译问题表单](https://github.com/ReachForStar/zed-ZH_CN/issues/new/choose) 反馈，注明界面位置与原文。
+未翻译的 key 会回退为英文原文，这是增量汉化的预期行为。翻译问题请到汉化上游 [ReachForStar/zed-ZH_CN](https://github.com/ReachForStar/zed-ZH_CN/issues/new/choose) 反馈。
 
 ## 反馈与讨论
 
-- **缺陷、崩溃与卡死、翻译问题、功能建议**：用 [Issues](https://github.com/ReachForStar/zed-ZH_CN/issues/new/choose) 的四类表单（缺陷报告 / 崩溃与卡死 / 翻译问题 / 功能建议）提交，表单会问版本、平台与复现步骤。
-- **安装与使用提问**：[Discussions · Q&A](https://github.com/ReachForStar/zed-ZH_CN/discussions/categories/q-a)。
-- **想法与建议**：[Discussions · Ideas](https://github.com/ReachForStar/zed-ZH_CN/discussions/categories/ideas)。
-- **版本公告**：[Discussions · Announcements](https://github.com/ReachForStar/zed-ZH_CN/discussions/categories/announcements)。
+- **loong64 移植、打包与运行问题**：在本仓库 [Issues](https://github.com/acdcGGE/zed-loong64/issues/new/choose) 提交，注明龙芯机型、系统版本（如 Deepin 25 / glibc 2.38）与复现步骤。
+- **汉化翻译、上游汉化功能问题**：到 [ReachForStar/zed-ZH_CN](https://github.com/ReachForStar/zed-ZH_CN) 的 [Issues](https://github.com/ReachForStar/zed-ZH_CN/issues/new/choose) 与 [Discussions](https://github.com/ReachForStar/zed-ZH_CN/discussions) 反馈。
 
 ## 贡献
 
-参见 [CONTRIBUTING.md](./CONTRIBUTING.md) 了解贡献方式。汉化相关改动请直接提交 PR 至本仓库（[ReachForStar/zed-ZH_CN](https://github.com/ReachForStar/zed-ZH_CN)），不向上游仓库提交。
+- loong64 平台支持、构建与打包相关改动请提交 PR 至本仓库。
+- 汉化相关改动请提交 PR 至汉化上游 [ReachForStar/zed-ZH_CN](https://github.com/ReachForStar/zed-ZH_CN)。
+- 本仓库不向上游 `zed-industries/zed` 推送分支；上游仅用于 fetch 与合并。
 
 ## 贡献者
 
-本仓库的提交贡献者按**本仓库自有提交**统计（`main` 减去 `upstream/main`，身份经 `.mailmap` 归并），另列问题报告与修复建议贡献者，完整列表见 [CONTRIBUTORS.md](./CONTRIBUTORS.md)。GitHub 仓库页的 Contributors 面板按默认分支全部历史统计，fork 会带上全部上游作者，不作为本仓口径。
+- **ReachForStar 及 zed-ZH_CN 贡献者**：简体中文汉化、i18n 体系与相关 fork 特性，完整列表见 [CONTRIBUTORS.md](./CONTRIBUTORS.md)。
+- **acdcGGE**：LoongArch64 平台移植、交叉编译与 loong64 安装包发布。
 
-- **ReachForStar**（主要维护者）：简体中文汉化、发布流程与三平台安装包、上游同步。历史身份 `摘星`、`xyx1926885268` 已归并。
-- **red_blackTree**（贡献者）：`script/bundle-linux` 不再打包 `libstdc++`，修复宿主 Mesa 驱动被包内旧副本拦下导致 `No GPU adapters found`、窗口打不开的问题（[#1](https://github.com/ReachForStar/zed-ZH_CN/pull/1)）。
-- **Azusa-mikan（林梓橙）**（问题报告与修复建议）：issue #6 定位 `libpcre3` 来自构建机 GLib 的间接依赖，提出用 `dpkg-shlibdeps` 生成运行时依赖并提交参考实现（[#6](https://github.com/ReachForStar/zed-ZH_CN/issues/6)、[#7](https://github.com/ReachForStar/zed-ZH_CN/pull/7)）。
-
-统计命令：`git shortlog -sne main --not upstream/main`。
+上游 Zed 的全部历史作者不在此重复列出，见 [zed-industries/zed](https://github.com/zed-industries/zed/graphs/contributors)。
 
 ## 许可证
 
@@ -182,10 +189,10 @@ Zed 由 **Zed Industries, Inc.** 开发。如希望支持上游项目，可通�
 ## 关键词 / Keywords
 
 **中文**
-Zed 汉化、Zed 汉化版、Zed 中文、Zed 中文版、Zed 简体中文、Zed 中文设置、Zed 中文教程、Zed 改中文、Zed 语言设置、Zed 界面汉化、代码编辑器汉化、中文代码编辑器、中文 AI 编辑器、编辑器国际化、i18n 中文翻译、Zed 翻译补丁、高性能编辑器中文、协作编辑器汉化
+Zed 汉化、Zed 汉化版、Zed 中文、Zed 中文版、Zed 简体中文、Zed 中文设置、Zed 中文教程、Zed 改中文、Zed 语言设置、Zed 界面汉化、代码编辑器汉化、中文代码编辑器、中文 AI 编辑器、编辑器国际化、i18n 中文翻译、Zed 翻译补丁、高性能编辑器中文、协作编辑器汉化、Zed 龙芯、Zed LoongArch、Zed loong64、龙芯代码编辑器
 
 **English**
-Zed Chinese localization, Zed zh-CN, Zed Simplified Chinese, Zed Chinese translation, Zed language pack, Zed i18n, Zed localization patch, Zed editor Chinese, Chinese code editor, Chinese AI code editor, Rust editor internationalization, GPUI i18n, Zed UI translation, how to change Zed to Chinese
+Zed Chinese localization, Zed zh-CN, Zed Simplified Chinese, Zed Chinese translation, Zed language pack, Zed i18n, Zed localization patch, Zed editor Chinese, Chinese code editor, Chinese AI code editor, Rust editor internationalization, GPUI i18n, Zed UI translation, Zed LoongArch, zed-loong64, Zed on Loongson
 
 **相关技术 / Related**
-Zed, Zed editor, Rust, GPUI, rust-i18n, i18n, internationalization, localization, 国际化, 本地化, 多语言, multi-language, code editor, 代码编辑器, AI editor, collaborative editing, 协作编辑
+Zed, Zed editor, Rust, GPUI, rust-i18n, i18n, internationalization, localization, 国际化, 本地化, 多语言, multi-language, code editor, 代码编辑器, AI editor, collaborative editing, 协作编辑, LoongArch, Loongson, loong64
