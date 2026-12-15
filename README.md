@@ -27,15 +27,16 @@ Zed 是一款高性能、多人协作代码编辑器，由 [Atom](https://github
 
 | 包 | 说明 | 安装方式 |
 | --- | --- | --- |
-| `zed-zhcn_1.32.0-1_loong64.deb` | Debian / Ubuntu（loong64）· 简体中文汉化版 | `sudo apt install ./zed-zhcn_1.32.0-1_loong64.deb` |
+| `zed-zhcn_1.32.0-1_loong64.deb` | Deepin / Debian（loong64）· 简体中文汉化版 | `sudo apt install ./zed-zhcn_1.32.0-1_loong64.deb` |
 | `zed-zhcn-1.32.0-1-loong64.pkg.tar.zst` | Arch Linux（loong64）· 简体中文汉化版 | `sudo pacman -U zed-zhcn-1.32.0-1-loong64.pkg.tar.zst` |
-| `zed_1.32.0-1_loong64.deb` | Debian / Ubuntu（loong64）· 上游原版（无汉化） | `sudo apt install ./zed_1.32.0-1_loong64.deb` |
+| `zed_1.32.0-1_loong64.deb` | Deepin / Debian（loong64）· 上游原版（无汉化） | `sudo apt install ./zed_1.32.0-1_loong64.deb` |
 | `zed-1.32.0-1-loong64.pkg.tar.zst` | Arch Linux（loong64）· 上游原版（无汉化） | `sudo pacman -U zed-1.32.0-1-loong64.pkg.tar.zst` |
 
 安装包要点：
 
 - **未签名**：包为本地构建产物，系统可能提示未知来源。
 - **依赖**：需要 glibc ≥ 2.38 及 X11 / xkbcommon / ALSA / fontconfig / freetype 运行库（Deepin 25 龙芯 3A5000 实测通过）；`apt install` / `pacman -U` 会自动解析依赖。
+- **平台说明**：loong64 目前没有 Ubuntu 官方发行版，deb 包面向 Deepin 25（Debian 系，glibc 2.38）构建并实测；其他 Debian 系 loong64 发行版（glibc ≥ 2.38）可尝试 `apt install`，Arch 系用 pacman 包。
 - **汉化版与原版互斥**：deb 包名为 `zed-zhcn`（原版 `zed`），pacman 包名为 `zed-zhcn`（原版 `zed`），二者 `Conflicts` / `Replaces`，同一系统只装一个。
 - **校验**：下载 `SHA256SUMS` 后在同目录执行 `sha256sum -c SHA256SUMS`。
 - **非 loong64 平台**：x86_64 / Windows / macOS 安装包请使用汉化上游的 [ReachForStar/zed-ZH_CN Releases](https://github.com/ReachForStar/zed-ZH_CN/releases/latest)。
@@ -44,7 +45,7 @@ Zed 是一款高性能、多人协作代码编辑器，由 [Atom](https://github
 
 | 系统 | 卸载方式 |
 | --- | --- |
-| Debian / Ubuntu | `sudo apt remove zed-zhcn`（原版为 `zed`） |
+| Deepin / Debian | `sudo apt remove zed-zhcn`（原版为 `zed`） |
 | Arch Linux | `sudo pacman -R zed-zhcn`（原版为 `zed`） |
 
 ## 汉化
